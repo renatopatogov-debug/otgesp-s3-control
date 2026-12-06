@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Bruce OTG Navigator</title>
+  <style>
+    :root {
+      --bg:#080b10; --surface:#0f141c; --surface-2:#161d28; --border:#232d3b;
+      --fg:#e7eef7; --muted:#8ea0b5; --accent:#00e5a3; --accent-2:#38bdf8; --danger:#f43f5e; --warn:#fbbf24;
+    }
+    *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+    html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Roboto,sans-serif;font-size:14px;overflow-x:hidden}
+    body{display:flex;flex-direction:column}
+    header{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--border)}
+    .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+    .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted);max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .badge.ok{color:var(--accent);border-color:rgba(0,229,163,.45)}
+    .badge.err{color:var(--danger);border-color:rgba(244,63,94,.45)}
+    button,select,input{background:var(--surface-2);color:var(--fg);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:13px;outline:none;touch-action:manipulation}
+    button{cursor:pointer;user-select:none}
+    button.primary{background:var(--accent);color:#031510;border-color:var(--accent);font-weight:700}
+    button:disabled{opacity:.45}
+    .warn-bar{background:#2a1f0b;color:var(--warn);border-bottom:1px solid rgba(251,191,36,.3);padding:6px 10px;font-size:12px;text-align:center}
+    .hidden{display:none !important}
+    main{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;min-height:0}
+    .frame{position:relative;flex:1;min-height:190px;max-height:46vh;background:#000;border:2px solid var(--border);border-radius:14px;display:flex;align-items:center;justify-content:center;padding:8px;overflow:auto;touch-action:none}
+    .frame.expanded{position:fixed;inset:0;height:100vh;max-height:none;z-index:40;border:none;border-radius:0;padding:12px}
+    canvas{background:#000;image-rendering:pixelated;border-radius:6px;display:block}
+    canvas.fit{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+    .full-hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:45;background:rgba(15,20,28,.82);border:1px solid var(--border);padding:5px 12px;border-radius:999px;font-size:11px;color:var(--muted);pointer-events:none;display:none}
+    .frame.expanded ~ .full-hint{display:block}
+    .exit-full{position:fixed;top:12px;right:12px;z-index:50;display:none;background:rgba(15,20,28,.9)}
+    .frame.expanded ~ .exit-full{display:block}
+    .side{display:flex;flex-direction:column;gap:8px;flex:none}
+    .dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+    .navbtn{height:48px;border-radius:10px;font-size:17px;font-weight:700;background:var(--surface-2);border:1px solid var(--border);color:var(--fg)}
+    .navbtn:active,.navbtn.active{background:var(--accent);color:#031510;border-color:var(--accent);transform:scale(.95)}
+    .navbtn.ok{background:rgba(0,229,163,.14);border-color:rgba(0,229,163,.5);color:var(--accent)}
+    .navbtn.back{color:var(--warn)}
+    .navbtn.sub{font-size:13px;color:var(--muted)}
+    .presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+    .presets button{padding:6px 4px;font-size:11px}
+    .cmd-bar{display:flex;gap:6px}
+    .cmd-bar input{flex:1;min-width:0}
+    #log{margin:0;height:82px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:var(--muted)}
+    @media(min-width:860px){
+      main{display:grid;grid-template-columns:1fr 270px;grid-template-rows:1fr;gap:12px;padding:12px}
+      .frame{height:auto;max-height:none;min-height:320px}
+      .side{overflow:auto}
+      #log{flex:1;height:auto;min-height:110px;max-height:220px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <span class="dot"></span>
+      <strong>BRUCE OTG</strong>
+      <span id="status" class="badge">Desconectado</span>
+      <span id="res" class="badge">--×--</span>
+    </div>
+    <div class="row">
+      <select id="zoom">
+        <option value="fit" selected>Ajustar</option>
+        <option value="2">2x</option>
+        <option value="3">3x</option>
+        <option value="4">4x</option>
+      </select>
+      <button id="btnDump" disabled title="Sincronizar tela">↻ Sync</button>
+      <button id="btnFull" title="Tela cheia">⛶</button>
+      <button id="btnConnect" class="primary">Conectar</button>
+      <button id="btnDisconnect" disabled>Sair</button>
+    </div>
+  </header>
+
+  <div id="uart-warn" class="warn-bar hidden">
+    ⚠️ Porta UART (CH343) detectada sem resposta de tela. Ligue o cabo OTG na porta <b>USB-OTG (esquerda)</b> do ESP32-S3!
+  </div>
+
+  <main>
+    <div class="frame" id="frame">
+      <canvas id="screen" class="fit" width="540" height="960"></canvas>
+    </div>
+    <div class="full-hint">Deslize = Setas • Toque = OK • Segurar = Voltar</div>
+    <button class="exit-full" id="btnExitFull">✕ Fechar Tela Cheia</button>
+
+    <div class="side">
+      <div class="dpad">
+        <button class="navbtn sub" data-dir="nextpage">Pg↑</button>
+        <button class="navbtn" data-dir="up">▲</button>
+        <button class="navbtn sub" data-dir="menu">M</button>
+        <button class="navbtn" data-dir="prev">◀</button>
+        <button class="navbtn ok" data-dir="sel">OK</button>
+        <button class="navbtn" data-dir="next">▶</button>
+        <button class="navbtn sub" data-dir="prevpage">Pg↓</button>
+        <button class="navbtn" data-dir="down">▼</button>
+        <button class="navbtn back" data-dir="esc">⟲</button>
+      </div>
+
+      <div class="presets">
+        <button class="preset" data-cmd="info">Info</button>
+        <button class="preset" data-cmd="led 0 255 160">LED On</button>
+        <button class="preset" data-cmd="led 0 0 0">LED Off</button>
+        <button class="preset" data-cmd="webui">WebUI</button>
+        <button id="btnToggleLog">Log</button>
+      </div>
+
+      <div class="cmd-bar">
+        <input id="cmd" type="text" placeholder="Comando serial (ex: info)..." autocomplete="off" />
+        <button id="btnSend" disabled>Enviar</button>
+        <button id="btnClear" title="Limpar log">Limpar</button>
+      </div>
+
+      <pre id="log">Plugue o ESP32-S3 na porta USB-OTG (esquerda) via cabo OTG e toque em "Conectar".\n</pre>
+    </div>
+  </main>
+
+  <script>
+    const SCALE = 4;
+    let logicalW = 135, logicalH = 240;
+    let connected = false, currentVid = 0, receivedDisplayPacket = false;
+    let rxBuffer = new Uint8Array();
+    let captureDump = null, dumpTimer = null, uartCheckTimer = null;
+
+    const $ = (s) => document.querySelector(s);
+    const canvas = $("#screen"), ctx = canvas.getContext("2d");
+    const statusEl = $("#status"), resEl = $("#res"), logEl = $("#log");
+    const frameEl = $("#frame"), zoomEl = $("#zoom"), uartWarnEl = $("#uart-warn");
+    const dec = new TextDecoder();
+
+    function appendLog(t) {
+      logEl.textContent += t;
+      if (logEl.textContent.length > 16000) logEl.textContent = logEl.textContent.slice(-10000);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function applyZoom() {
+      if (zoomEl.value === "fit") {
+        canvas.classList.add("fit");
+        canvas.style.width = "";
+        canvas.style.height = "";
+      } else {
+        const z = parseInt(zoomEl.value, 10) || 3;
+        canvas.classList.remove("fit");
+        canvas.style.width = `${logicalW * z}px`;
+        canvas.style.height = `${logicalH * z}px`;
+      }
+      localStorage.setItem("otg_zoom", zoomEl.value);
+    }
+    zoomEl.addEventListener("change", applyZoom);
+    const savedZoom = localStorage.getItem("otg_zoom");
+    if (savedZoom) zoomEl.value = savedZoom;
+    applyZoom();
+
+    function color565(c) {
+      return `rgb(${Math.round((((c>>11)&0x1f)*255)/31)},${Math.round((((c>>5)&0x3f)*255)/63)},${Math.round(((c&0x1f)*255)/31)})`;
+    }
+
+    function drawRoundRect(c, i, fill) {
+      const r = Math.max(0, Math.min(i.r, i.w / 2, i.h / 2));
+      c.beginPath();
+      c.moveTo(i.x + r, i.y);
+      c.arcTo(i.x + i.w, i.y, i.x + i.w, i.y + i.h, r);
+      c.arcTo(i.x + i.w, i.y + i.h, i.x, i.y + i.h, r);
+      c.arcTo(i.x, i.y + i.h, i.x, i.y, r);
+      c.arcTo(i.x, i.y, i.x + i.w, i.y, r);
+      c.closePath();
+      fill ? c.fill() : c.stroke();
+    }
+
+    const KEYS = {
+      0:["fg"], 1:["x","y","w","h","fg"], 2:["x","y","w","h","fg"], 3:["x","y","w","h","r","fg"],
+      4:["x","y","w","h","r","fg"], 5:["x","y","r","fg"], 6:["x","y","r","fg"],
+      7:["x","y","x2","y2","x3","y3","fg"], 8:["x","y","x2","y2","x3","y3","fg"],
+      9:["x","y","rx","ry","fg"], 10:["x","y","rx","ry","fg"], 11:["x","y","x1","y1","fg"],
+      12:["x","y","r","ir","startAngle","endAngle","fg","bg"], 13:["x","y","bx","by","wd","fg","bg"],
+      14:["x","y","size","fg","bg","txt"], 15:["x","y","size","fg","bg","txt"],
+      16:["x","y","size","fg","bg","txt"], 17:["x","y","size","fg","bg","txt"],
+      18:["x","y","center","ms","fs","file"], 19:["x","y","fg"], 20:["x","y","h","fg"],
+      21:["x","y","w","fg"], 99:["w","h","rotation"]
+    };
+
+    function renderTFT(data) {
+      let ptr = 0, offset = 0;
+      const val = (t) => {
+        if (t === "int8") return data[ptr++];
+        if (t === "int16") { const v = (data[ptr] << 8) | data[ptr + 1]; ptr += 2; return v; }
+        const n = parseInt(t.slice(1), 10); const s = dec.decode(data.subarray(ptr, ptr + n)); ptr += n; return s;
+      };
+      const parse = (fn, size) => {
+        const ks = KEYS[fn]; if (!ks) return {};
+        const o = {}; let left = size - 3;
+        for (const k of ks) {
+          if (k === "txt" || k === "file") o[k] = val(`s${Math.max(0, left)}`);
+          else if (k === "rotation" || k === "fs") { left -= 1; o[k] = val("int8"); }
+          else { left -= 2; o[k] = val("int16"); }
+        }
+        return o;
+      };
+
+      ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+
+      while (offset < data.length) {
+        if (data[offset] !== 0xaa) break;
+        receivedDisplayPacket = true;
+        uartWarnEl.classList.add("hidden");
+        ptr = offset + 1;
+        const size = val("int8"), fn = val("int8");
+        if (size <= 0) break;
+        offset += size;
+        const i = parse(fn, size);
+        ctx.lineWidth = 1; ctx.beginPath();
+        switch (fn) {
+          case 99:
+            if (i.w > 0 && i.h > 0 && (logicalW !== i.w || logicalH !== i.h)) {
+              logicalW = i.w; logicalH = i.h;
+              canvas.width = i.w * SCALE; canvas.height = i.h * SCALE;
+              resEl.textContent = `${i.w}×${i.h}`; applyZoom();
+            }
+            ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); ctx.imageSmoothingEnabled = false;
+            break;
+          case 0: ctx.fillStyle = color565(i.fg); ctx.fillRect(0, 0, logicalW, logicalH); break;
+          case 1: ctx.strokeStyle = color565(i.fg); ctx.strokeRect(i.x, i.y, i.w, i.h); break;
+          case 2: ctx.fillStyle = color565(i.fg); ctx.fillRect(i.x, i.y, i.w, i.h); break;
+          case 3: ctx.strokeStyle = color565(i.fg); drawRoundRect(ctx, i, false); break;
+          case 4: ctx.fillStyle = color565(i.fg); drawRoundRect(ctx, i, true); break;
+          case 5: ctx.strokeStyle = color565(i.fg); ctx.arc(i.x, i.y, i.r, 0, Math.PI * 2); ctx.stroke(); break;
+          case 6: ctx.fillStyle = color565(i.fg); ctx.arc(i.x, i.y, i.r, 0, Math.PI * 2); ctx.fill(); break;
+          case 7: ctx.strokeStyle = color565(i.fg); ctx.moveTo(i.x,i.y); ctx.lineTo(i.x2,i.y2); ctx.lineTo(i.x3,i.y3); ctx.closePath(); ctx.stroke(); break;
+          case 8: ctx.fillStyle = color565(i.fg); ctx.moveTo(i.x,i.y); ctx.lineTo(i.x2,i.y2); ctx.lineTo(i.x3,i.y3); ctx.closePath(); ctx.fill(); break;
+          case 9: ctx.strokeStyle = color565(i.fg); ctx.ellipse(i.x,i.y,i.rx,i.ry,0,0,Math.PI*2); ctx.stroke(); break;
+          case 10: ctx.fillStyle = color565(i.fg); ctx.ellipse(i.x,i.y,i.rx,i.ry,0,0,Math.PI*2); ctx.fill(); break;
+          case 11: ctx.strokeStyle = color565(i.fg); ctx.moveTo(i.x,i.y); ctx.lineTo(i.x1,i.y1); ctx.stroke(); break;
+          case 12:
+            ctx.strokeStyle = color565(i.fg); ctx.lineWidth = i.r - i.ir || 1;
+            ctx.arc(i.x, i.y, (i.r + i.ir) / 2, ((i.startAngle + 90 || 0) * Math.PI) / 180, ((i.endAngle + 90 || 0) * Math.PI) / 180);
+            ctx.stroke(); break;
+          case 13: ctx.strokeStyle = color565(i.fg); ctx.lineWidth = i.wd || 1; ctx.moveTo(i.x,i.y); ctx.lineTo(i.bx,i.by); ctx.stroke(); break;
+          case 14: case 15: case 16: case 17: {
+            const txt = (i.txt || "").replace(/\\n|\n/g, ""); if (!txt) break;
+            const sz = Math.max(1, i.size || 1), bg = i.bg === i.fg ? 0 : i.bg;
+            ctx.font = `${sz * 8}px ui-monospace, Consolas, monospace`;
+            ctx.textBaseline = "top";
+            ctx.textAlign = fn === 14 ? "center" : fn === 15 ? "right" : "left";
+            const measured = ctx.measureText(txt).width;
+            const targetW = txt.length * sz * 5.8;
+            const drawW = Math.min(measured, targetW);
+            const scaleX = measured > targetW && measured > 0 ? targetW / measured : 1;
+            let bx = i.x; if (fn === 14) bx -= drawW / 2; else if (fn === 15) bx -= drawW;
+            ctx.fillStyle = color565(bg); ctx.fillRect(bx - 0.5, i.y, drawW + 1, sz * 8);
+            ctx.fillStyle = color565(i.fg);
+            if (scaleX < 1) {
+              ctx.save(); ctx.translate(i.x, i.y); ctx.scale(scaleX, 1); ctx.fillText(txt, 0, 0); ctx.restore();
+            } else {
+              ctx.fillText(txt, i.x, i.y);
+            }
+            break;
+          }
+          case 19: ctx.fillStyle = color565(i.fg); ctx.fillRect(i.x, i.y, 1, 1); break;
+          case 20: ctx.fillStyle = color565(i.fg); ctx.fillRect(i.x, i.y, 1, i.h); break;
+          case 21: ctx.fillStyle = color565(i.fg); ctx.fillRect(i.x, i.y, i.w, 1); break;
+        }
+      }
+    }
+
+    function concat(a, b) {
+      const c = new Uint8Array(a.length + b.length);
+      c.set(a, 0); c.set(b, a.length); return c;
+    }
+
+    function beginDump() {
+      clearTimeout(dumpTimer);
+      captureDump = "";
+      sendCmd("display dump");
+      dumpTimer = setTimeout(() => {
+        if (captureDump !== null) {
+          if (captureDump.trim()) appendLog(captureDump);
+          captureDump = null;
+        }
+      }, 2500);
+    }
+
+    window.onUsbBytes = function(b64) {
+      const bin = atob(b64);
+      const chunk = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) chunk[i] = bin.charCodeAt(i);
+      rxBuffer = concat(rxBuffer, chunk);
+      while (rxBuffer.length) {
+        if (rxBuffer[0] === 0xaa) {
+          if (rxBuffer.length < 2) break;
+          const size = rxBuffer[1];
+          if (size <= 0) { rxBuffer = rxBuffer.slice(1); continue; }
+          if (rxBuffer.length < size) break;
+          const pkt = rxBuffer.slice(0, size);
+          rxBuffer = rxBuffer.slice(size);
+          renderTFT(pkt);
+          continue;
+        }
+        const idx = rxBuffer.indexOf(0xaa);
+        const textChunk = idx === -1 ? rxBuffer : rxBuffer.slice(0, idx);
+        rxBuffer = idx === -1 ? new Uint8Array() : rxBuffer.slice(idx);
+        const txt = dec.decode(textChunk);
+        if (captureDump !== null) {
+          captureDump += txt;
+          if (captureDump.includes("[End of Dump]")) {
+            clearTimeout(dumpTimer);
+            const raw = captureDump; captureDump = null;
+            const s = raw.indexOf("AA");
+            const hex = (s >= 0 ? raw.slice(s) : raw).replace(/\[End of Dump\][\s\S]*$/i, "").replace(/[^0-9A-Fa-f]/g, "");
+            const len = hex.length & ~1;
+            if (len >= 2) {
+              const arr = new Uint8Array(len / 2);
+              for (let k = 0; k < len; k += 2) arr[k / 2] = parseInt(hex.substr(k, 2), 16);
+              renderTFT(arr);
+            }
+          }
+        } else {
+          appendLog(txt);
+        }
+        if (idx === -1) break;
+      }
+    };
+
+    window.onUsbStatus = function(isConn, label, vid) {
+      connected = !!isConn;
+      currentVid = vid || 0;
+      clearTimeout(uartCheckTimer);
+      clearTimeout(dumpTimer);
+      captureDump = null;
+      uartWarnEl.classList.add("hidden");
+
+      $("#btnConnect").disabled = connected;
+      $("#btnDisconnect").disabled = !connected;
+      $("#btnSend").disabled = !connected;
+      $("#btnDump").disabled = !connected;
+      statusEl.textContent = label || (connected ? "Conectado" : "Desconectado");
+      statusEl.className = "badge " + (connected ? "ok" : "err");
+
+      if (connected) {
+        receivedDisplayPacket = false;
+        logEl.textContent = "";
+        rxBuffer = new Uint8Array();
+        sendCmd("display start");
+        beginDump();
+        if (currentVid !== 0x303A) {
+          uartCheckTimer = setTimeout(() => {
+            if (connected && !receivedDisplayPacket) {
+              uartWarnEl.classList.remove("hidden");
+            }
+          }, 2000);
+        }
+      }
+    };
+
+    window.onAndroidBack = function() {
+      if (frameEl.classList.contains("expanded")) {
+        frameEl.classList.remove("expanded");
+        return true;
+      }
+      return false;
+    };
+
+    function sendCmd(txt) {
+      if (!txt) return;
+      if (window.AndroidUSB) window.AndroidUSB.sendText(txt);
+    }
+
+    $("#btnConnect").addEventListener("click", () => window.AndroidUSB && window.AndroidUSB.connect());
+    $("#btnDisconnect").addEventListener("click", () => window.AndroidUSB && window.AndroidUSB.disconnect());
+    $("#btnDump").addEventListener("click", beginDump);
+    $("#btnFull").addEventListener("click", () => frameEl.classList.toggle("expanded"));
+    $("#btnExitFull").addEventListener("click", () => frameEl.classList.remove("expanded"));
+    $("#btnClear").addEventListener("click", () => logEl.textContent = "");
+    $("#btnToggleLog").addEventListener("click", () => logEl.classList.toggle("hidden"));
+    $("#btnSend").addEventListener("click", () => {
+      const el = $("#cmd"); sendCmd(el.value.trim()); el.value = "";
+    });
+    $("#cmd").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btnSend").click(); });
+
+    document.querySelectorAll(".navbtn").forEach((b) => {
+      b.addEventListener("click", () => {
+        b.classList.add("active");
+        setTimeout(() => b.classList.remove("active"), 120);
+        sendCmd("nav " + b.dataset.dir);
+      });
+    });
+    document.querySelectorAll(".preset").forEach((b) => b.addEventListener("click", () => sendCmd(b.dataset.cmd)));
+
+    // Gestos de deslize direto na tela
+    let ts = null, lt = null, ltrig = false;
+    frameEl.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      ts = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      ltrig = false;
+      lt = setTimeout(() => { ltrig = true; sendCmd("nav esc"); }, 500);
+    }, { passive: true });
+    frameEl.addEventListener("touchend", (e) => {
+      clearTimeout(lt);
+      if (!ts || ltrig) { ts = null; return; }
+      const dx = e.changedTouches[0].clientX - ts.x;
+      const dy = e.changedTouches[0].clientY - ts.y;
+      ts = null;
+      if (Math.hypot(dx, dy) < 22) sendCmd("nav sel");
+      else if (Math.abs(dx) > Math.abs(dy)) sendCmd("nav " + (dx > 0 ? "next" : "prev"));
+      else sendCmd("nav " + (dy > 0 ? "down" : "up"));
+    }, { passive: true });
+  </script>
+</body>
+</html>
