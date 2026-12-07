@@ -3,54 +3,169 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Bruce OTG Navigator</title>
+  <title>Bruce OTG Deck</title>
   <style>
     :root {
-      --bg:#080b10; --surface:#0f141c; --surface-2:#161d28; --border:#232d3b;
-      --fg:#e7eef7; --muted:#8ea0b5; --accent:#00e5a3; --accent-2:#38bdf8; --danger:#f43f5e; --warn:#fbbf24;
+      --bg:#070a0f; --surface:#0e131b; --surface-2:#161e2b; --border:#232f40;
+      --fg:#e8eff8; --muted:#8c9fb7; --accent:#00e5a3; --accent-2:#38bdf8; --danger:#f43f5e; --warn:#fbbf24;
     }
-    *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
-    html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Roboto,sans-serif;font-size:14px;overflow-x:hidden}
-    body{display:flex;flex-direction:column}
-    header{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--border)}
-    .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
-    .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted);max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .badge.ok{color:var(--accent);border-color:rgba(0,229,163,.45)}
-    .badge.err{color:var(--danger);border-color:rgba(244,63,94,.45)}
-    button,select,input{background:var(--surface-2);color:var(--fg);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:13px;outline:none;touch-action:manipulation}
-    button{cursor:pointer;user-select:none}
-    button.primary{background:var(--accent);color:#031510;border-color:var(--accent);font-weight:700}
-    button:disabled{opacity:.45}
-    .warn-bar{background:#2a1f0b;color:var(--warn);border-bottom:1px solid rgba(251,191,36,.3);padding:6px 10px;font-size:12px;text-align:center}
-    .hidden{display:none !important}
-    main{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;min-height:0}
-    .frame{position:relative;flex:1;min-height:190px;max-height:46vh;background:#000;border:2px solid var(--border);border-radius:14px;display:flex;align-items:center;justify-content:center;padding:8px;overflow:auto;touch-action:none}
-    .frame.expanded{position:fixed;inset:0;height:100vh;max-height:none;z-index:40;border:none;border-radius:0;padding:12px}
-    canvas{background:#000;image-rendering:pixelated;border-radius:6px;display:block}
-    canvas.fit{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
-    .full-hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:45;background:rgba(15,20,28,.82);border:1px solid var(--border);padding:5px 12px;border-radius:999px;font-size:11px;color:var(--muted);pointer-events:none;display:none}
-    .frame.expanded ~ .full-hint{display:block}
-    .exit-full{position:fixed;top:12px;right:12px;z-index:50;display:none;background:rgba(15,20,28,.9)}
-    .frame.expanded ~ .exit-full{display:block}
-    .side{display:flex;flex-direction:column;gap:8px;flex:none}
-    .dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-    .navbtn{height:48px;border-radius:10px;font-size:17px;font-weight:700;background:var(--surface-2);border:1px solid var(--border);color:var(--fg)}
-    .navbtn:active,.navbtn.active{background:var(--accent);color:#031510;border-color:var(--accent);transform:scale(.95)}
-    .navbtn.ok{background:rgba(0,229,163,.14);border-color:rgba(0,229,163,.5);color:var(--accent)}
-    .navbtn.back{color:var(--warn)}
-    .navbtn.sub{font-size:13px;color:var(--muted)}
-    .presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-    .presets button{padding:6px 4px;font-size:11px}
-    .cmd-bar{display:flex;gap:6px}
-    .cmd-bar input{flex:1;min-width:0}
-    #log{margin:0;height:82px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:var(--muted)}
-    @media(min-width:860px){
-      main{display:grid;grid-template-columns:1fr 270px;grid-template-rows:1fr;gap:12px;padding:12px}
-      .frame{height:auto;max-height:none;min-height:320px}
-      .side{overflow:auto}
-      #log{flex:1;height:auto;min-height:110px;max-height:220px}
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body {
+      margin:0; height:100%; background:var(--bg); color:var(--fg);
+      font-family:system-ui,-apple-system,Roboto,sans-serif; font-size:14px; overflow-x:hidden;
     }
+    body { display:flex; flex-direction:column; }
+
+    header {
+      display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;
+      padding:7px 10px; background:var(--surface); border-bottom:1px solid var(--border);
+    }
+    .row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .dot { width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px var(--accent); }
+    .badge {
+      font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border);
+      color:var(--muted); max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .badge.ok { color:var(--accent); border-color:rgba(0,229,163,.45); }
+    .badge.err { color:var(--danger); border-color:rgba(244,63,94,.45); }
+
+    button, select, input, textarea {
+      background:var(--surface-2); color:var(--fg); border:1px solid var(--border);
+      border-radius:8px; padding:6px 10px; font-size:13px; outline:none; touch-action:manipulation;
+    }
+    button { cursor:pointer; user-select:none; }
+    button.primary { background:var(--accent); color:#031510; border-color:var(--accent); font-weight:700; }
+    button.danger { color:var(--danger); border-color:rgba(244,63,94,.4); }
+    button.active-pill { border-color:var(--accent-2); color:var(--accent-2); }
+    button:disabled { opacity:.42; }
+
+    .tabbar {
+      display:grid; grid-template-columns:repeat(4,1fr); gap:4px;
+      padding:6px 8px; background:var(--surface); border-bottom:1px solid var(--border);
+    }
+    .tab-btn {
+      padding:7px 4px; font-size:12px; font-weight:600; color:var(--muted);
+      background:transparent; border:1px solid transparent; border-radius:8px; text-align:center;
+    }
+    .tab-btn.active {
+      background:var(--surface-2); color:var(--accent); border-color:rgba(0,229,163,.35);
+    }
+
+    .warn-bar {
+      background:#2a1f0b; color:var(--warn); border-bottom:1px solid rgba(251,191,36,.3);
+      padding:6px 10px; font-size:12px; text-align:center;
+    }
+    .hidden { display:none !important; }
+
+    .tab-pane { flex:1; min-height:0; overflow:auto; padding:8px; }
+    #pane-nav { display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+
+    .nav-layout {
+      flex:1; min-height:0; display:flex; flex-direction:column; gap:8px;
+    }
+    .frame {
+      position:relative; flex:1; min-height:190px; background:#000;
+      border:2px solid var(--border); border-radius:14px;
+      display:flex; align-items:center; justify-content:center; padding:6px; overflow:auto; touch-action:none;
+    }
+    .frame.expanded {
+      position:fixed; inset:0; height:100vh; max-height:none; z-index:40;
+      border:none; border-radius:0; padding:12px;
+    }
+    canvas { background:#000; image-rendering:pixelated; border-radius:6px; display:block; }
+    canvas.fit { width:100%; height:100%; max-width:100%; max-height:100%; object-fit:contain; }
+    .full-hint {
+      position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:45;
+      background:rgba(15,20,28,.85); border:1px solid var(--border); padding:5px 12px;
+      border-radius:999px; font-size:11px; color:var(--muted); pointer-events:none; display:none;
+    }
+    .exit-full {
+      position:fixed; top:12px; right:12px; z-index:50; display:none; background:rgba(15,20,28,.9);
+    }
+    .frame.expanded ~ .full-hint, .frame.expanded ~ .exit-full { display:block; }
+
+    .pad-dock { display:flex; flex-direction:column; gap:8px; flex:none; }
+    .dpad { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .navbtn {
+      height:48px; border-radius:10px; font-size:17px; font-weight:700;
+      background:var(--surface-2); border:1px solid var(--border); color:var(--fg);
+    }
+    .navbtn:active, .navbtn.active {
+      background:var(--accent); color:#031510; border-color:var(--accent); transform:scale(.95);
+    }
+    .navbtn.ok { background:rgba(0,229,163,.14); border-color:rgba(0,229,163,.5); color:var(--accent); }
+    .navbtn.back { color:var(--warn); }
+    .navbtn.sub { font-size:13px; color:var(--muted); }
+
+    .quick-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+    .quick-strip button { padding:6px 4px; font-size:11px; }
+
+    /* Modo Gamepad Paisagem */
+    .pad-left-only { display:none; }
+    @media (orientation: landscape) and (min-width: 620px) {
+      .nav-layout {
+        display:grid; grid-template-columns:160px 1fr 175px; align-items:center; gap:10px;
+      }
+      .frame { height:100%; max-height:none; min-height:0; }
+      .pad-left-only { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+      .pad-left-only .navbtn { height:46px; }
+      .pad-dock .dpad { grid-template-columns:repeat(2,1fr); }
+      .pad-dock .dpad .dir-arrow { display:none; }
+      .quick-strip { grid-template-columns:repeat(2,1fr); }
+    }
+
+    /* Cards & Acoes */
+    .card {
+      background:var(--surface); border:1px solid var(--border); border-radius:12px;
+      padding:12px; margin-bottom:10px;
+    }
+    .card h3 {
+      margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--accent-2);
+    }
+    .swatches { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-top:8px; }
+    .swatch { height:32px; border-radius:8px; border:1px solid rgba(255,255,255,.15); font-size:11px; font-weight:700; }
+    .apps-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .apps-grid button { padding:9px 6px; font-size:12px; font-weight:600; }
+    .field-row { display:flex; gap:6px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+    .field-row input, .field-row select { flex:1; min-width:110px; }
+    textarea { width:100%; min-height:115px; font-family:ui-monospace,monospace; font-size:12px; resize:vertical; }
+    .hint-text { font-size:11px; color:var(--muted); margin:4px 0 8px; line-height:1.45; }
+
+    /* Aba Visual de Comandos */
+    .chip-bar { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; margin-bottom:8px; }
+    .chip {
+      flex:none; padding:5px 10px; border-radius:999px; font-size:12px;
+      background:var(--surface); border:1px solid var(--border); color:var(--muted);
+    }
+    .chip.active { background:rgba(56,189,248,.16); color:var(--accent-2); border-color:var(--accent-2); }
+    .cmd-card {
+      background:var(--surface); border:1px solid var(--border); border-radius:12px;
+      padding:11px; margin-bottom:8px;
+    }
+    .cmd-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; }
+    .cmd-title { font-weight:700; font-size:13px; color:var(--fg); }
+    .cmd-cat { font-size:10px; padding:2px 7px; border-radius:999px; background:var(--surface-2); color:var(--accent-2); }
+    .cmd-desc { font-size:12px; color:var(--muted); margin-bottom:8px; line-height:1.4; }
+    .cmd-preview {
+      font-family:ui-monospace,monospace; font-size:11px; color:var(--accent);
+      background:var(--bg); border:1px solid var(--border); border-radius:6px;
+      padding:5px 8px; margin-bottom:8px; word-break:break-all;
+    }
+    .mini-reply {
+      background:var(--bg); border:1px solid var(--border); border-radius:10px;
+      padding:8px; font-family:ui-monospace,monospace; font-size:11px; color:var(--muted);
+      max-height:95px; overflow:auto; white-space:pre-wrap; margin-bottom:8px;
+    }
+
+    /* Terminal */
+    #pane-term { display:flex; flex-direction:column; gap:8px; }
+    #log {
+      margin:0; flex:1; min-height:180px; overflow:auto; background:var(--surface);
+      border:1px solid var(--border); border-radius:10px; padding:10px;
+      font:12px/1.4 ui-monospace,monospace; white-space:pre-wrap; word-break:break-word; color:#c8d6e5;
+    }
+    .cmd-bar { display:flex; gap:6px; }
+    .cmd-bar input { flex:1; min-width:0; }
   </style>
 </head>
 <body>
@@ -68,72 +183,245 @@
         <option value="3">3x</option>
         <option value="4">4x</option>
       </select>
-      <button id="btnDump" disabled title="Sincronizar tela">↻ Sync</button>
+      <button id="btnHaptic" class="active-pill" title="Vibração ao tocar">Vibra</button>
+      <button id="btnDump" disabled title="Sincronizar tela">Sync</button>
       <button id="btnFull" title="Tela cheia">⛶</button>
       <button id="btnConnect" class="primary">Conectar</button>
       <button id="btnDisconnect" disabled>Sair</button>
     </div>
   </header>
 
+  <nav class="tabbar">
+    <button class="tab-btn active" data-tab="pane-nav">Navigator</button>
+    <button class="tab-btn" data-tab="pane-actions">Ações</button>
+    <button class="tab-btn" data-tab="pane-cmds">Comandos</button>
+    <button class="tab-btn" data-tab="pane-term">Terminal</button>
+  </nav>
+
   <div id="uart-warn" class="warn-bar hidden">
-    ⚠️ Porta UART (CH343) detectada sem resposta de tela. Ligue o cabo OTG na porta <b>USB-OTG (esquerda)</b> do ESP32-S3!
+    ⚠️ Porta UART (CH343) sem resposta. Ligue o cabo OTG na porta <b>USB-OTG (esquerda)</b> do ESP32-S3!
   </div>
 
-  <main>
-    <div class="frame" id="frame">
-      <canvas id="screen" class="fit" width="540" height="960"></canvas>
+  <!-- ABA 1: NAVIGATOR -->
+  <section id="pane-nav" class="tab-pane">
+    <div class="nav-layout">
+      <div class="pad-left-only">
+        <div></div><button class="navbtn" data-dir="up">▲</button><div></div>
+        <button class="navbtn" data-dir="prev">◀</button><div></div><button class="navbtn" data-dir="next">▶</button>
+        <div></div><button class="navbtn" data-dir="down">▼</button><div></div>
+      </div>
+
+      <div class="frame" id="frame">
+        <canvas id="screen" class="fit" width="1280" height="960"></canvas>
+      </div>
+      <div class="full-hint">Deslize = Setas • Toque = OK • Segurar = Voltar</div>
+      <button class="exit-full" id="btnExitFull">✕ Fechar Tela Cheia</button>
+
+      <div class="pad-dock">
+        <div class="dpad">
+          <button class="navbtn sub" data-dir="nextpage">Pg↑</button>
+          <button class="navbtn dir-arrow" data-dir="up">▲</button>
+          <button class="navbtn sub" data-dir="menu">M</button>
+          <button class="navbtn dir-arrow" data-dir="prev">◀</button>
+          <button class="navbtn ok" data-dir="sel">OK</button>
+          <button class="navbtn dir-arrow" data-dir="next">▶</button>
+          <button class="navbtn sub" data-dir="prevpage">Pg↓</button>
+          <button class="navbtn dir-arrow" data-dir="down">▼</button>
+          <button class="navbtn back" data-dir="esc">⟲</button>
+        </div>
+        <div class="quick-strip">
+          <button class="preset" data-cmd="info">Info</button>
+          <button class="preset" data-cmd="optionsJSON">Opções</button>
+          <button class="preset" data-cmd="webui">WebUI AP</button>
+          <button class="preset" data-cmd="clock">Relógio</button>
+        </div>
+      </div>
     </div>
-    <div class="full-hint">Deslize = Setas • Toque = OK • Segurar = Voltar</div>
-    <button class="exit-full" id="btnExitFull">✕ Fechar Tela Cheia</button>
+  </section>
 
-    <div class="side">
-      <div class="dpad">
-        <button class="navbtn sub" data-dir="nextpage">Pg↑</button>
-        <button class="navbtn" data-dir="up">▲</button>
-        <button class="navbtn sub" data-dir="menu">M</button>
-        <button class="navbtn" data-dir="prev">◀</button>
-        <button class="navbtn ok" data-dir="sel">OK</button>
-        <button class="navbtn" data-dir="next">▶</button>
-        <button class="navbtn sub" data-dir="prevpage">Pg↓</button>
-        <button class="navbtn" data-dir="down">▼</button>
-        <button class="navbtn back" data-dir="esc">⟲</button>
+  <!-- ABA 2: ACOES RAPIDAS -->
+  <section id="pane-actions" class="tab-pane hidden">
+    <div class="card">
+      <h3>LED RGB Onboard (GPIO 48)</h3>
+      <div class="field-row">
+        <input id="led-picker" type="color" value="#00e5a3" style="height:36px;padding:2px;flex:0 0 64px" />
+        <button id="btn-led-apply" class="primary">Aplicar Cor</button>
+        <button class="preset" data-cmd="led off">Desligar</button>
       </div>
-
-      <div class="presets">
-        <button class="preset" data-cmd="info">Info</button>
-        <button class="preset" data-cmd="led 0 255 160">LED On</button>
-        <button class="preset" data-cmd="led 0 0 0">LED Off</button>
-        <button class="preset" data-cmd="webui">WebUI</button>
-        <button id="btnToggleLog">Log</button>
+      <div class="swatches">
+        <button class="swatch" style="background:#00e5a3;color:#031510" data-led="00e5a3">Verde</button>
+        <button class="swatch" style="background:#38bdf8;color:#031510" data-led="38bdf8">Ciano</button>
+        <button class="swatch" style="background:#a855f7;color:#fff" data-led="a855f7">Roxo</button>
+        <button class="swatch" style="background:#f43f5e;color:#fff" data-led="f43f5e">Verm.</button>
+        <button class="swatch" style="background:#f59e0b;color:#031510" data-led="f59e0b">Âmbar</button>
+        <button class="swatch" style="background:#ffffff;color:#000" data-led="ffffff">Branco</button>
       </div>
-
-      <div class="cmd-bar">
-        <input id="cmd" type="text" placeholder="Comando serial (ex: info)..." autocomplete="off" />
-        <button id="btnSend" disabled>Enviar</button>
-        <button id="btnClear" title="Limpar log">Limpar</button>
+      <div class="field-row" style="margin-top:10px">
+        <span style="font-size:12px;color:var(--muted)">Brilho: <b id="led-br-val">50</b>%</span>
+        <input id="led-bright" type="range" min="0" max="100" value="50" />
+        <select id="led-effect">
+          <option value="0">Efeito 0: Sólido</option>
+          <option value="1">Efeito 1</option>
+          <option value="2">Efeito 2</option>
+          <option value="3">Efeito 3</option>
+          <option value="4">Efeito 4</option>
+          <option value="5">Efeito 5</option>
+          <option value="6">Efeito 6</option>
+          <option value="7">Efeito 7</option>
+          <option value="8">Efeito 8</option>
+          <option value="9">Efeito 9: Fogo</option>
+        </select>
       </div>
-
-      <pre id="log">Plugue o ESP32-S3 na porta USB-OTG (esquerda) via cabo OTG e toque em "Conectar".\n</pre>
     </div>
-  </main>
+
+    <div class="card">
+      <h3>Abrir Menu / App Direto (loader open)</h3>
+      <div class="apps-grid">
+        <button class="app-open" data-app="WiFi">WiFi</button>
+        <button class="app-open" data-app="BLE">BLE</button>
+        <button class="app-open" data-app="BadUSB">BadUSB</button>
+        <button class="app-open" data-app="IR">IR</button>
+        <button class="app-open" data-app="RF">RF</button>
+        <button class="app-open" data-app="RFID">RFID</button>
+        <button class="app-open" data-app="LittleFS">LittleFS</button>
+        <button class="app-open" data-app="WebUI">WebUI</button>
+        <button class="app-open" data-app="Others">Others</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Wi-Fi Rápido (2.4 GHz)</h3>
+      <div class="field-row">
+        <input id="wifi-ssid" type="text" placeholder="Nome da rede 2.4 GHz (SSID)" />
+        <input id="wifi-pwd" type="password" placeholder="Senha" />
+      </div>
+      <div class="field-row">
+        <button id="btn-wifi-save" class="primary">Salvar Wi-Fi</button>
+        <button class="preset" data-cmd="wifi on">Conectar</button>
+        <button class="preset" data-cmd="wifi off">Desconectar</button>
+        <button class="preset" data-cmd="webui -noAp">WebUI STA</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Enviar Script / Arquivo pela USB</h3>
+      <div class="field-row">
+        <input id="script-path" type="text" value="/badusb/teste.txt" placeholder="/pasta/arquivo.txt" />
+        <button id="btn-load-ducky">Exemplo Ducky</button>
+        <button id="btn-load-bjs">Exemplo JS</button>
+      </div>
+      <textarea id="script-body" spellcheck="false">DELAY 500
+GUI r
+DELAY 400
+STRING notepad
+ENTER
+DELAY 600
+STRING Ola do Bruce OTG!</textarea>
+      <div class="hint-text">
+        "Salvar na LittleFS" grava via <code>storage write</code> mantendo o USB Serial ativo.
+        "Executar BadUSB RAM" usa <code>badusb run_from_buffer</code> e troca temporariamente a porta USB-OTG para teclado HID.
+      </div>
+      <div class="field-row">
+        <button id="btn-save-fs" class="primary">Salvar na LittleFS</button>
+        <button id="btn-run-badusb" class="danger">Executar BadUSB RAM</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABA 3: COMANDOS AUXILIARES VISUAIS -->
+  <section id="pane-cmds" class="tab-pane hidden">
+    <div class="field-row">
+      <input id="cmd-search" type="text" placeholder="Buscar comando ou configuração (ex: wifi, led, gpio, ir, rot)..." />
+    </div>
+    <div class="chip-bar" id="cmd-chips">
+      <button class="chip active" data-cat="all">Todos</button>
+      <button class="chip" data-cat="Sistema">Sistema</button>
+      <button class="chip" data-cat="Config">Config</button>
+      <button class="chip" data-cat="Wi-Fi">Wi-Fi</button>
+      <button class="chip" data-cat="Tela">Tela</button>
+      <button class="chip" data-cat="LED">LED</button>
+      <button class="chip" data-cat="Arquivos">Arquivos</button>
+      <button class="chip" data-cat="GPIO">GPIO</button>
+      <button class="chip" data-cat="Energia">Energia</button>
+    </div>
+    <div id="cmd-reply" class="mini-reply">Resposta do comando aparece aqui...</div>
+    <div id="cmd-cards"></div>
+  </section>
+
+  <!-- ABA 4: TERMINAL SERIAL -->
+  <section id="pane-term" class="tab-pane hidden">
+    <div class="field-row">
+      <button class="term-quick" data-cmd="help">help</button>
+      <button class="term-quick" data-cmd="info">info</button>
+      <button class="term-quick" data-cmd="free">free</button>
+      <button class="term-quick" data-cmd="ls /">ls /</button>
+      <button class="term-quick" data-cmd="settings">settings</button>
+      <button class="term-quick" data-cmd="loader list">apps</button>
+      <button id="btnClear">Limpar</button>
+    </div>
+    <pre id="log">Plugue o ESP32-S3 na porta USB-OTG (esquerda) via cabo OTG e toque em "Conectar".\n</pre>
+    <div class="cmd-bar">
+      <input id="cmd" type="text" placeholder="Digite qualquer comando serial do Bruce..." autocomplete="off" />
+      <button id="btnSend" class="primary" disabled>Enviar</button>
+    </div>
+  </section>
 
   <script>
     const SCALE = 4;
-    let logicalW = 135, logicalH = 240;
+    let logicalW = 320, logicalH = 240;
     let connected = false, currentVid = 0, receivedDisplayPacket = false;
+    let hapticOn = localStorage.getItem("otg_haptic") !== "0";
     let rxBuffer = new Uint8Array();
     let captureDump = null, dumpTimer = null, uartCheckTimer = null;
+    const cmdHistory = [];
+    let histIdx = -1;
 
     const $ = (s) => document.querySelector(s);
+    const $$ = (s) => document.querySelectorAll(s);
     const canvas = $("#screen"), ctx = canvas.getContext("2d");
     const statusEl = $("#status"), resEl = $("#res"), logEl = $("#log");
-    const frameEl = $("#frame"), zoomEl = $("#zoom"), uartWarnEl = $("#uart-warn");
+    const replyEl = $("#cmd-reply"), frameEl = $("#frame"), zoomEl = $("#zoom"), uartWarnEl = $("#uart-warn");
     const dec = new TextDecoder();
+
+    function haptic(ms = 14) {
+      if (hapticOn && window.AndroidUSB && window.AndroidUSB.vibrate) {
+        window.AndroidUSB.vibrate(ms);
+      }
+    }
+
+    function updateHapticBtn() {
+      const b = $("#btnHaptic");
+      b.classList.toggle("active-pill", hapticOn);
+      b.textContent = hapticOn ? "Vibra On" : "Vibra Off";
+    }
+    updateHapticBtn();
+    $("#btnHaptic").addEventListener("click", () => {
+      hapticOn = !hapticOn;
+      localStorage.setItem("otg_haptic", hapticOn ? "1" : "0");
+      updateHapticBtn();
+      if (hapticOn) haptic(20);
+    });
+
+    // Abas
+    $$(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        haptic(8);
+        $$(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        $$(".tab-pane").forEach((p) => p.classList.add("hidden"));
+        $("#" + btn.dataset.tab).classList.remove("hidden");
+      });
+    });
 
     function appendLog(t) {
       logEl.textContent += t;
-      if (logEl.textContent.length > 16000) logEl.textContent = logEl.textContent.slice(-10000);
+      if (logEl.textContent.length > 20000) logEl.textContent = logEl.textContent.slice(-14000);
       logEl.scrollTop = logEl.scrollHeight;
+      if (!$("#pane-cmds").classList.contains("hidden")) {
+        replyEl.textContent += t;
+        if (replyEl.textContent.length > 4000) replyEl.textContent = replyEl.textContent.slice(-2800);
+        replyEl.scrollTop = replyEl.scrollHeight;
+      }
     }
 
     function applyZoom() {
@@ -347,9 +635,7 @@
         beginDump();
         if (currentVid !== 0x303A) {
           uartCheckTimer = setTimeout(() => {
-            if (connected && !receivedDisplayPacket) {
-              uartWarnEl.classList.remove("hidden");
-            }
+            if (connected && !receivedDisplayPacket) uartWarnEl.classList.remove("hidden");
           }, 2000);
         }
       }
@@ -363,31 +649,106 @@
       return false;
     };
 
-    function sendCmd(txt) {
+    function sendCmd(txt, recordReply = false) {
       if (!txt) return;
+      if (recordReply) replyEl.textContent = `> ${txt}\n`;
       if (window.AndroidUSB) window.AndroidUSB.sendText(txt);
     }
 
     $("#btnConnect").addEventListener("click", () => window.AndroidUSB && window.AndroidUSB.connect());
     $("#btnDisconnect").addEventListener("click", () => window.AndroidUSB && window.AndroidUSB.disconnect());
-    $("#btnDump").addEventListener("click", beginDump);
-    $("#btnFull").addEventListener("click", () => frameEl.classList.toggle("expanded"));
+    $("#btnDump").addEventListener("click", () => { haptic(10); beginDump(); });
+    $("#btnFull").addEventListener("click", () => { haptic(10); frameEl.classList.toggle("expanded"); });
     $("#btnExitFull").addEventListener("click", () => frameEl.classList.remove("expanded"));
-    $("#btnClear").addEventListener("click", () => logEl.textContent = "");
-    $("#btnToggleLog").addEventListener("click", () => logEl.classList.toggle("hidden"));
-    $("#btnSend").addEventListener("click", () => {
-      const el = $("#cmd"); sendCmd(el.value.trim()); el.value = "";
-    });
-    $("#cmd").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btnSend").click(); });
 
-    document.querySelectorAll(".navbtn").forEach((b) => {
+    // D-Pad e atalhos
+    $$(".navbtn").forEach((b) => {
       b.addEventListener("click", () => {
+        haptic(14);
         b.classList.add("active");
-        setTimeout(() => b.classList.remove("active"), 120);
+        setTimeout(() => b.classList.remove("active"), 110);
         sendCmd("nav " + b.dataset.dir);
       });
     });
-    document.querySelectorAll(".preset").forEach((b) => b.addEventListener("click", () => sendCmd(b.dataset.cmd)));
+    $$(".preset").forEach((b) => b.addEventListener("click", () => { haptic(10); sendCmd(b.dataset.cmd); }));
+
+    // Acoes: LED RGB
+    $("#btn-led-apply").addEventListener("click", () => {
+      haptic(12);
+      const hex = $("#led-picker").value.replace("#", "");
+      sendCmd("led hex " + hex);
+    });
+    $$(".swatch").forEach((b) => b.addEventListener("click", () => {
+      haptic(12);
+      $("#led-picker").value = "#" + b.dataset.led;
+      sendCmd("led hex " + b.dataset.led);
+    }));
+    $("#led-bright").addEventListener("input", (e) => { $("#led-br-val").textContent = e.target.value; });
+    $("#led-bright").addEventListener("change", (e) => sendCmd("led brightness " + e.target.value));
+    $("#led-effect").addEventListener("change", (e) => sendCmd("led effect " + e.target.value));
+
+    // Acoes: Apps diretos
+    $$(".app-open").forEach((b) => b.addEventListener("click", () => {
+      haptic(14);
+      sendCmd("loader open " + b.dataset.app);
+      $$(".tab-btn")[0].click();
+    }));
+
+    // Acoes: Wi-Fi
+    $("#btn-wifi-save").addEventListener("click", () => {
+      const s = $("#wifi-ssid").value.trim(), p = $("#wifi-pwd").value;
+      if (!s || !p) { alert("Informe SSID e senha."); return; }
+      haptic(14);
+      sendCmd(`wifi add "${s}" "${p}"`);
+      appendLog(`\n[App] Rede salva. Use "Conectar" ou reinicie.\n`);
+    });
+
+    // Acoes: Scripts / Storage
+    $("#btn-load-ducky").addEventListener("click", () => {
+      $("#script-path").value = "/badusb/teste.txt";
+      $("#script-body").value = "DELAY 500\nGUI r\nDELAY 400\nSTRING notepad\nENTER\nDELAY 600\nSTRING Ola do Bruce OTG!";
+    });
+    $("#btn-load-bjs").addEventListener("click", () => {
+      $("#script-path").value = "/scripts/hello.js";
+      $("#script-body").value = 'var disp = require("display");\ndisp.fill(0);\ndisp.drawString("Bruce OTG JS!", 10, 20);';
+    });
+    $("#btn-save-fs").addEventListener("click", () => {
+      const path = $("#script-path").value.trim();
+      const body = $("#script-body").value;
+      if (!path || !window.AndroidUSB) return;
+      haptic(16);
+      window.AndroidUSB.sendBlock(`storage write ${path}`, body);
+      appendLog(`\n[App] Gravando ${path} na LittleFS...\n`);
+    });
+    $("#btn-run-badusb").addEventListener("click", () => {
+      if (!confirm("Executar BadUSB via USB-OTG? A porta USB vai virar teclado HID temporariamente.")) return;
+      const body = $("#script-body").value;
+      if (window.AndroidUSB) window.AndroidUSB.sendBlock("badusb run_from_buffer", body);
+    });
+
+    // Terminal
+    $("#btnClear").addEventListener("click", () => { logEl.textContent = ""; replyEl.textContent = ""; });
+    $$(".term-quick").forEach((b) => b.addEventListener("click", () => { haptic(10); sendCmd(b.dataset.cmd); }));
+    $("#btnSend").addEventListener("click", () => {
+      const el = $("#cmd");
+      const v = el.value.trim();
+      if (!v) return;
+      cmdHistory.unshift(v);
+      histIdx = -1;
+      el.value = "";
+      appendLog(`\n> ${v}\n`);
+      sendCmd(v);
+    });
+    $("#cmd").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { $("#btnSend").click(); }
+      else if (e.key === "ArrowUp" && cmdHistory.length) {
+        histIdx = Math.min(cmdHistory.length - 1, histIdx + 1);
+        e.target.value = cmdHistory[histIdx];
+      } else if (e.key === "ArrowDown") {
+        histIdx = Math.max(-1, histIdx - 1);
+        e.target.value = histIdx >= 0 ? cmdHistory[histIdx] : "";
+      }
+    });
 
     // Gestos de deslize direto na tela
     let ts = null, lt = null, ltrig = false;
@@ -395,7 +756,7 @@
       if (e.touches.length !== 1) return;
       ts = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       ltrig = false;
-      lt = setTimeout(() => { ltrig = true; sendCmd("nav esc"); }, 500);
+      lt = setTimeout(() => { ltrig = true; haptic(24); sendCmd("nav esc"); }, 500);
     }, { passive: true });
     frameEl.addEventListener("touchend", (e) => {
       clearTimeout(lt);
@@ -403,10 +764,135 @@
       const dx = e.changedTouches[0].clientX - ts.x;
       const dy = e.changedTouches[0].clientY - ts.y;
       ts = null;
+      haptic(12);
       if (Math.hypot(dx, dy) < 22) sendCmd("nav sel");
       else if (Math.abs(dx) > Math.abs(dy)) sendCmd("nav " + (dx > 0 ? "next" : "prev"));
       else sendCmd("nav " + (dy > 0 ? "down" : "up"));
     }, { passive: true });
+
+    // Catalogo visual de comandos do Bruce
+    const COMMANDS = [
+      { cat:"Sistema", title:"Info Completa da Placa", desc:"Mostra modelo do chip, Flash, PSRAM livre, bateria, rede e versão do Bruce.", build:() => "info", fields:[] },
+      { cat:"Sistema", title:"Memória Livre & Tempo Ligado", desc:"Exibe RAM/Heap livre e uptime desde o boot.", build:() => "free && uptime", fields:[] },
+      { cat:"Sistema", title:"Listar Opções do Menu (JSON)", desc:"Retorna todas as opções visíveis na tela atual do Bruce em formato JSON.", build:() => "optionsJSON", fields:[] },
+      { cat:"Sistema", title:"Escolher Item do Menu por Índice", desc:"Seleciona diretamente uma opção numérica do menu atual sem usar setas.", build:(v) => `options ${v.idx}`, fields:[{k:"idx",label:"Índice",type:"number",val:"0",min:0,max:50}] },
+      { cat:"Sistema", title:"Scanner de Barramento I2C", desc:"Procura módulos conectados no I2C (como o PN532 NFC no endereço 0x24).", build:() => "i2c", fields:[] },
+
+      { cat:"Config", title:"Ver Todas as Configurações (bruce.conf)", desc:"Imprime o JSON completo de configurações salvas no ESP32-S3.", build:() => "settings", fields:[] },
+      { cat:"Config", title:"Wi-Fi Automático no Boot", desc:"Define se o Bruce tenta conectar no Wi-Fi salvo assim que liga.", build:(v) => `settings wifiAtStartup ${v.en}`, fields:[{k:"en",label:"Estado",type:"select",val:"1",opts:[["1","Ativado (1)"],["0","Desativado (0)"]]}] },
+      { cat:"Config", title:"Rotação do Display Virtual", desc:"Altera a orientação da tela do Bruce (1 = Paisagem 320×240).", build:(v) => `settings rot ${v.r}`, fields:[{k:"r",label:"Rotação",type:"select",val:"1",opts:[["1","1 - Paisagem"],["3","3 - Paisagem Inv."],["0","0 - Retrato"],["2","2 - Retrato Inv."]]}] },
+      { cat:"Config", title:"Modo Desenvolvedor (devMode)", desc:"Habilita opções avançadas de debug e recursos extras no Bruce.", build:(v) => `settings devMode ${v.en}`, fields:[{k:"en",label:"DevMode",type:"select",val:"1",opts:[["1","Ativado (1)"],["0","Desativado (0)"]]}] },
+      { cat:"Config", title:"Definir Pinos IR TX / RX", desc:"Configura os pinos usados para transmissor ou receptor Infravermelho (ex: TX=5, RX=4).", build:(v) => `settings ${v.pinName} ${v.gpio}`, fields:[{k:"pinName",label:"Pino",type:"select",val:"irTx",opts:[["irTx","IR TX"],["irRx","IR RX"],["rfTx","RF TX"],["rfRx","RF RX"]]},{k:"gpio",label:"GPIO",type:"number",val:"5",min:0,max:48}] },
+      { cat:"Config", title:"Login da WebUI (Usuário e Senha)", desc:"Altera usuário e senha do painel HTTP (separados por vírgula).", build:(v) => `settings webUI ${v.cred}`, fields:[{k:"cred",label:"user,senha",type:"text",val:"admin,bruce"}] },
+      { cat:"Config", title:"SSID e Senha do AP BruceNet", desc:"Personaliza o nome e a senha do Wi-Fi Access Point criado pelo ESP.", build:(v) => `settings wifiAp ${v.ap}`, fields:[{k:"ap",label:"ssid,senha",type:"text",val:"BruceNet,brucenet"}] },
+
+      { cat:"Wi-Fi", title:"Conectar / Desconectar Wi-Fi", desc:"Ativa conexão em rede conhecida (ou sobe AP se não houver rede) ou desliga o Wi-Fi.", build:(v) => `wifi ${v.st}`, fields:[{k:"st",label:"Ação",type:"select",val:"on",opts:[["on","wifi on (Conectar/AP)"],["off","wifi off (Desligar)"]]}] },
+      { cat:"Wi-Fi", title:"Iniciar WebUI (AP ou Rede Local)", desc:"Abre o servidor Web do Bruce em modo Access Point ou na rede Wi-Fi salva.", build:(v) => v.mode, fields:[{k:"mode",label:"Modo",type:"select",val:"webui",opts:[["webui","Modo AP (BruceNet)"],["webui -noAp","Modo Rede Local (STA)"]]}] },
+      { cat:"Wi-Fi", title:"Scanner de Hosts na Rede (ARP)", desc:"Varre dispositivos conectados na mesma rede Wi-Fi (necessário estar em STA).", build:() => "arp", fields:[] },
+
+      { cat:"Tela", title:"Mudar Cor Principal da Interface", desc:"Troca a cor do tema da tela do Bruce usando seletor hexadecimal.", build:(v) => `screen color hex ${v.hex.replace('#','')}`, fields:[{k:"hex",label:"Cor",type:"color",val:"#00e5a3"}] },
+      { cat:"Tela", title:"Controle do Streaming da Tela", desc:"Ativa, sincroniza ou pausa o espelhamento binário da tela pela USB.", build:(v) => `display ${v.act}`, fields:[{k:"act",label:"Modo",type:"select",val:"dump",opts:[["dump","display dump (Atualizar)"],["start","display start (Streaming)"],["stop","display stop (Pausar)"],["info","display info (Resolução)"]]}] },
+
+      { cat:"LED", title:"Definir Cor RGB do LED (GPIO 48)", desc:"Ajusta a cor do LED WS2812 onboard em valores R, G e B (0–255).", build:(v) => `led rgb ${v.r} ${v.g} ${v.b}`, fields:[{k:"r",label:"R",type:"number",val:"0",min:0,max:255},{k:"g",label:"G",type:"number",val:"229",min:0,max:255},{k:"b",label:"B",type:"number",val:"163",min:0,max:255}] },
+
+      { cat:"Arquivos", title:"Listar Arquivos (LittleFS / SD)", desc:"Mostra pastas e arquivos salvos no armazenamento ativo.", build:(v) => `storage list ${v.path}`, fields:[{k:"path",label:"Pasta",type:"text",val:"/"}] },
+      { cat:"Arquivos", title:"Espaço Livre (LittleFS ou SD)", desc:"Exibe capacidade total, usada e livre da memória interna ou cartão SD.", build:(v) => `storage free ${v.fs}`, fields:[{k:"fs",label:"Storage",type:"select",val:"littlefs",opts:[["littlefs","LittleFS (Flash Interna)"],["sd","SD (Cartão microSD)"]]}] },
+      { cat:"Arquivos", title:"Ler Arquivo de Texto", desc:"Exibe o conteúdo de um arquivo salvo na LittleFS ou SD.", build:(v) => `storage read ${v.path}`, fields:[{k:"path",label:"Arquivo",type:"text",val:"/bruce.conf"}] },
+      { cat:"Arquivos", title:"Criar Pasta / Remover Arquivo", desc:"Cria um diretório ou exclui um arquivo no armazenamento.", build:(v) => `storage ${v.act} ${v.path}`, fields:[{k:"act",label:"Ação",type:"select",val:"mkdir",opts:[["mkdir","Criar Pasta"],["remove","Remover Arquivo"]]},{k:"path",label:"Caminho",type:"text",val:"/meus_scripts"}] },
+
+      { cat:"GPIO", title:"Configurar Modo do Pino GPIO", desc:"Define um pino livre como Entrada (0) ou Saída (1).", build:(v) => `gpio mode ${v.pin} ${v.mode}`, fields:[{k:"pin",label:"GPIO",type:"number",val:"2",min:0,max:48},{k:"mode",label:"Modo",type:"select",val:"1",opts:[["1","1 - Saída (OUTPUT)"],["0","0 - Entrada (INPUT)"]]}] },
+      { cat:"GPIO", title:"Ligar / Desligar / Ler Pino GPIO", desc:"Define nível lógico HIGH/LOW ou lê o estado atual de um GPIO.", build:(v) => v.act === "read" ? `gpio read ${v.pin}` : `gpio set ${v.pin} ${v.act}`, fields:[{k:"pin",label:"GPIO",type:"number",val:"2",min:0,max:48},{k:"act",label:"Ação",type:"select",val:"1",opts:[["1","HIGH (1)"],["0","LOW (0)"],["read","Ler Estado"]]}] },
+
+      { cat:"Energia", title:"Reiniciar / Hibernar / Desligar", desc:"Controla o estado de energia do ESP32-S3.", build:(v) => `power ${v.p}`, confirm:true, fields:[{k:"p",label:"Ação",type:"select",val:"reboot",opts:[["reboot","Reiniciar (reboot)"],["sleep","Dormir (sleep)"],["off","Desligar (off)"]]}] },
+      { cat:"Energia", title:"Reset de Fábrica (factory_reset)", desc:"Apaga as configurações de bruce.conf e restaura o padrão de fábrica.", build:() => "factory_reset", confirm:true, fields:[] },
+    ];
+
+    let activeCat = "all";
+    function renderCmdCards() {
+      const q = ($("#cmd-search").value || "").toLowerCase().trim();
+      const box = $("#cmd-cards");
+      box.innerHTML = "";
+      COMMANDS.forEach((c) => {
+        if (activeCat !== "all" && c.cat !== activeCat) return;
+        const vals = {};
+        c.fields.forEach((f) => vals[f.k] = f.val);
+        const initialCmd = c.build(vals);
+        if (q && !(c.title + " " + c.desc + " " + initialCmd).toLowerCase().includes(q)) return;
+
+        const card = document.createElement("div");
+        card.className = "cmd-card";
+        card.innerHTML = `
+          <div class="cmd-head"><span class="cmd-title">${c.title}</span><span class="cmd-cat">${c.cat}</span></div>
+          <div class="cmd-desc">${c.desc}</div>
+          <div class="cmd-inputs field-row"></div>
+          <div class="cmd-preview">${initialCmd}</div>
+          <div class="row">
+            <button class="primary btn-exec">▶ Enviar</button>
+            <button class="btn-to-term">Copiar p/ Terminal</button>
+          </div>
+        `;
+        const inputsDiv = card.querySelector(".cmd-inputs");
+        const prev = card.querySelector(".cmd-preview");
+        const refresh = () => { prev.textContent = c.build(vals); };
+
+        if (!c.fields.length) inputsDiv.classList.add("hidden");
+        c.fields.forEach((f) => {
+          let el;
+          if (f.type === "select") {
+            el = document.createElement("select");
+            f.opts.forEach(([ov, ol]) => {
+              const o = document.createElement("option");
+              o.value = ov; o.textContent = ol;
+              if (ov === f.val) o.selected = true;
+              el.appendChild(o);
+            });
+          } else {
+            el = document.createElement("input");
+            el.type = f.type;
+            el.value = f.val;
+            el.placeholder = f.label;
+            if (f.min !== undefined) el.min = f.min;
+            if (f.max !== undefined) el.max = f.max;
+          }
+          el.addEventListener("input", () => { vals[f.k] = el.value; refresh(); });
+          el.addEventListener("change", () => { vals[f.k] = el.value; refresh(); });
+          inputsDiv.appendChild(el);
+        });
+
+        card.querySelector(".btn-exec").addEventListener("click", () => {
+          const finalCmd = c.build(vals);
+          if (c.confirm && !confirm(`Executar "${finalCmd}"?`)) return;
+          haptic(14);
+          if (finalCmd.includes(" && ")) {
+            const parts = finalCmd.split(" && ");
+            replyEl.textContent = "";
+            parts.forEach((sub) => {
+              const s = sub.trim();
+              replyEl.textContent += `> ${s}\n`;
+              sendCmd(s, false);
+            });
+          } else {
+            sendCmd(finalCmd, true);
+          }
+        });
+        card.querySelector(".btn-to-term").addEventListener("click", () => {
+          $("#cmd").value = c.build(vals);
+          $$(".tab-btn")[3].click();
+        });
+        box.appendChild(card);
+      });
+    }
+
+    $("#cmd-search").addEventListener("input", renderCmdCards);
+    $$("#cmd-chips .chip").forEach((ch) => {
+      ch.addEventListener("click", () => {
+        $$("#cmd-chips .chip").forEach((x) => x.classList.remove("active"));
+        ch.classList.add("active");
+        activeCat = ch.dataset.cat;
+        renderCmdCards();
+      });
+    });
+    renderCmdCards();
   </script>
 </body>
 </html>

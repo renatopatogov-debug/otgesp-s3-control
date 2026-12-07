@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Board frame -->
+    <path
+        android:fillColor="#161D28"
+        android:strokeColor="#00E5A3"
+        android:strokeWidth="3"
+        android:pathData="M28,26 L80,26 Q84,26 84,30 L84,78 Q84,82 80,82 L28,82 Q24,82 24,78 L24,30 Q24,26 28,26 Z" />
+    <!-- Screen area -->
+    <path
+        android:fillColor="#04070B"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2"
+        android:pathData="M32,33 L76,33 L76,59 L32,59 Z" />
+    <!-- Shark fin / signal wave inside screen -->
+    <path
+        android:fillColor="#00E5A3"
+        android:pathData="M38,53 L47,40 L52,47 L59,37 L69,53 Z" />
+    <!-- USB-C bottom connector -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M45,79 L63,79 L63,87 L45,87 Z" />
+    <!-- D-Pad indicator dots -->
+    <path
+        android:fillColor="#00E5A3"
+        android:pathData="M38,67 A3,3 0 1,0 38,73 A3,3 0 1,0 38,67 Z M54,67 A3,3 0 1,0 54,73 A3,3 0 1,0 54,67 Z M70,67 A3,3 0 1,0 70,73 A3,3 0 1,0 70,67 Z" />
+</vector>

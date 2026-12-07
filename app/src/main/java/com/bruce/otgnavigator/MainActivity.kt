@@ -10,6 +10,9 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.util.Base64
 import android.view.View
 import android.view.WindowManager
@@ -31,6 +34,7 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
 
     private lateinit var webView: WebView
     private lateinit var usbManager: UsbManager
+    private lateinit var vibrator: Vibrator
 
     private val portLock = Any()
     private var serialPort: UsbSerialPort? = null
@@ -87,6 +91,13 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
         super.onCreate(savedInstanceState)
 
         usbManager = getSystemService(Context.USB_SERVICE) as UsbManager
+        vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vm.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
 
         webView = WebView(this).apply {
             setBackgroundColor(0xFF080B10.toInt())
@@ -155,7 +166,6 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
 
     private fun findDriver(): UsbSerialDriver? {
         val defaultDrivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
-        // Prioriza USB-OTG nativo da Espressif (0x303A) caso haja mais de um dispositivo
         defaultDrivers.firstOrNull { it.device.vendorId == VID_ESPRESSIF }?.let { return it }
 
         val customTable = ProbeTable()
@@ -217,7 +227,6 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
                         port.dtr = true
                         port.rts = false
                     } else {
-                        // Pontes UART (CH343/CP210x): mantem DTR/RTS baixos para nao resetar a placa
                         port.dtr = false
                         port.rts = false
                     }
@@ -270,7 +279,7 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
         synchronized(portLock) {
             val port = serialPort ?: return
             try {
-                port.write(payload.toByteArray(Charsets.UTF_8), 600)
+                port.write(payload.toByteArray(Charsets.UTF_8), 800)
             } catch (_: Exception) {
             }
         }
@@ -321,6 +330,17 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
         }
 
         @JavascriptInterface
+        fun vibrate(ms: Long) {
+            try {
+                if (vibrator.hasVibrator()) {
+                    val dur = ms.coerceIn(5L, 120L)
+                    vibrator.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE))
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        @JavascriptInterface
         fun sendText(cmd: String) {
             val bytes = (cmd + "\r\n").toByteArray(Charsets.UTF_8)
             synchronized(portLock) {
@@ -331,6 +351,34 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
                     runOnUiThread { disconnectPort("Erro envio: ${e.message}") }
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun sendBlock(headerCmd: String, body: String) {
+            Thread {
+                try {
+                    synchronized(portLock) {
+                        val port = serialPort ?: return@Thread
+                        port.write((headerCmd + "\n").toByteArray(Charsets.UTF_8), 1000)
+                    }
+                    Thread.sleep(160)
+                    val lines = body.replace("\r\n", "\n").split("\n")
+                    for (line in lines) {
+                        if (line == "EOF") continue
+                        synchronized(portLock) {
+                            val port = serialPort ?: return@Thread
+                            port.write((line + "\n").toByteArray(Charsets.UTF_8), 1000)
+                        }
+                        Thread.sleep(8)
+                    }
+                    synchronized(portLock) {
+                        val port = serialPort ?: return@Thread
+                        port.write("EOF\n".toByteArray(Charsets.UTF_8), 1000)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { disconnectPort("Erro bloco: ${e.message}") }
+                }
+            }.start()
         }
     }
 }
