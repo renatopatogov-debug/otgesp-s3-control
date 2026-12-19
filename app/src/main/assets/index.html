@@ -57,6 +57,16 @@
     }
     .hidden { display:none !important; }
 
+    .toast {
+      position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+      background:#16202e; color:var(--accent); border:1px solid rgba(0,229,163,.45);
+      padding:8px 14px; border-radius:999px; font-size:12px; font-weight:600;
+      box-shadow:0 8px 24px rgba(0,0,0,.55); z-index:90; pointer-events:none;
+      opacity:0; transition:opacity .18s ease;
+    }
+    .toast.show { opacity:1; }
+    .toast.err { color:#fda4af; border-color:rgba(244,63,94,.55); background:#281219; }
+
     .tab-pane { flex:1; min-height:0; overflow:auto; padding:8px; }
     #pane-nav { display:flex; flex-direction:column; gap:8px; overflow:hidden; }
 
@@ -151,10 +161,11 @@
       background:var(--bg); border:1px solid var(--border); border-radius:6px;
       padding:5px 8px; margin-bottom:8px; word-break:break-all;
     }
+    .reply-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; font-size:11px; color:var(--muted); }
     .mini-reply {
       background:var(--bg); border:1px solid var(--border); border-radius:10px;
-      padding:8px; font-family:ui-monospace,monospace; font-size:11px; color:var(--muted);
-      max-height:95px; overflow:auto; white-space:pre-wrap; margin-bottom:8px;
+      padding:8px; font-family:ui-monospace,monospace; font-size:11px; color:#c8d6e5;
+      max-height:105px; overflow:auto; white-space:pre-wrap; margin-bottom:8px;
     }
 
     /* Terminal */
@@ -175,6 +186,7 @@
       <strong>BRUCE OTG</strong>
       <span id="status" class="badge">Desconectado</span>
       <span id="res" class="badge">--×--</span>
+      <span id="pkt-badge" class="badge" title="Pacotes gráficos recebidos">0 pkt</span>
     </div>
     <div class="row">
       <select id="zoom">
@@ -206,9 +218,9 @@
   <section id="pane-nav" class="tab-pane">
     <div class="nav-layout">
       <div class="pad-left-only">
-        <div></div><button class="navbtn" data-dir="up">▲</button><div></div>
+        <div></div><button class="navbtn" data-dir="up" data-repeat="1">▲</button><div></div>
         <button class="navbtn" data-dir="prev">◀</button><div></div><button class="navbtn" data-dir="next">▶</button>
-        <div></div><button class="navbtn" data-dir="down">▼</button><div></div>
+        <div></div><button class="navbtn" data-dir="down" data-repeat="1">▼</button><div></div>
       </div>
 
       <div class="frame" id="frame">
@@ -220,13 +232,13 @@
       <div class="pad-dock">
         <div class="dpad">
           <button class="navbtn sub" data-dir="nextpage">Pg↑</button>
-          <button class="navbtn dir-arrow" data-dir="up">▲</button>
-          <button class="navbtn sub" data-dir="menu">M</button>
+          <button class="navbtn dir-arrow" data-dir="up" data-repeat="1">▲</button>
+          <button class="navbtn sub" data-dir="menu" title="Segurar Select (600 ms)">M</button>
           <button class="navbtn dir-arrow" data-dir="prev">◀</button>
           <button class="navbtn ok" data-dir="sel">OK</button>
           <button class="navbtn dir-arrow" data-dir="next">▶</button>
           <button class="navbtn sub" data-dir="prevpage">Pg↓</button>
-          <button class="navbtn dir-arrow" data-dir="down">▼</button>
+          <button class="navbtn dir-arrow" data-dir="down" data-repeat="1">▼</button>
           <button class="navbtn back" data-dir="esc">⟲</button>
         </div>
         <div class="quick-strip">
@@ -260,16 +272,16 @@
         <span style="font-size:12px;color:var(--muted)">Brilho: <b id="led-br-val">50</b>%</span>
         <input id="led-bright" type="range" min="0" max="100" value="50" />
         <select id="led-effect">
-          <option value="0">Efeito 0: Sólido</option>
-          <option value="1">Efeito 1</option>
-          <option value="2">Efeito 2</option>
-          <option value="3">Efeito 3</option>
-          <option value="4">Efeito 4</option>
-          <option value="5">Efeito 5</option>
-          <option value="6">Efeito 6</option>
-          <option value="7">Efeito 7</option>
-          <option value="8">Efeito 8</option>
-          <option value="9">Efeito 9: Fogo</option>
+          <option value="0">0: Sólido</option>
+          <option value="1">1: Respirar (Breathe)</option>
+          <option value="2">2: Ciclo de Cores</option>
+          <option value="3">3: Roda de Cores</option>
+          <option value="4">4: Chase</option>
+          <option value="5">5: Chase Tail</option>
+          <option value="6">6: Arco-íris Chase</option>
+          <option value="7">7: Arco-íris Respirar</option>
+          <option value="8">8: Disco</option>
+          <option value="9">9: Fogo (Fire)</option>
         </select>
       </div>
     </div>
@@ -318,7 +330,7 @@ ENTER
 DELAY 600
 STRING Ola do Bruce OTG!</textarea>
       <div class="hint-text">
-        "Salvar na LittleFS" grava via <code>storage write</code> mantendo o USB Serial ativo.
+        "Salvar na LittleFS" envia <code>storage write &lt;arquivo&gt; &lt;bytes&gt;</code> mantendo o USB Serial ativo (suporta &gt;4 KB).
         "Executar BadUSB RAM" usa <code>badusb run_from_buffer</code> e troca temporariamente a porta USB-OTG para teclado HID.
       </div>
       <div class="field-row">
@@ -344,6 +356,10 @@ STRING Ola do Bruce OTG!</textarea>
       <button class="chip" data-cat="GPIO">GPIO</button>
       <button class="chip" data-cat="Energia">Energia</button>
     </div>
+    <div class="reply-head">
+      <span>Última resposta do ESP32</span>
+      <button id="btn-clear-reply" style="padding:3px 8px;font-size:11px">Limpar</button>
+    </div>
     <div id="cmd-reply" class="mini-reply">Resposta do comando aparece aqui...</div>
     <div id="cmd-cards"></div>
   </section>
@@ -366,22 +382,35 @@ STRING Ola do Bruce OTG!</textarea>
     </div>
   </section>
 
+  <div id="toast" class="toast"></div>
+
   <script>
     const SCALE = 4;
     let logicalW = 320, logicalH = 240;
-    let connected = false, currentVid = 0, receivedDisplayPacket = false;
+    let connected = false, currentVid = 0, receivedDisplayPacket = false, pktCount = 0;
     let hapticOn = localStorage.getItem("otg_haptic") !== "0";
-    let rxBuffer = new Uint8Array();
-    let captureDump = null, dumpTimer = null, uartCheckTimer = null;
+    let rxBytes = new Uint8Array(4096);
+    let rxLen = 0;
+    let captureDump = null, dumpTimer = null, uartCheckTimer = null, retryStartTimer = null, toastTimer = null;
     const cmdHistory = [];
     let histIdx = -1;
 
     const $ = (s) => document.querySelector(s);
     const $$ = (s) => document.querySelectorAll(s);
     const canvas = $("#screen"), ctx = canvas.getContext("2d");
-    const statusEl = $("#status"), resEl = $("#res"), logEl = $("#log");
-    const replyEl = $("#cmd-reply"), frameEl = $("#frame"), zoomEl = $("#zoom"), uartWarnEl = $("#uart-warn");
+    const statusEl = $("#status"), resEl = $("#res"), pktBadge = $("#pkt-badge"), logEl = $("#log");
+    const replyEl = $("#cmd-reply"), frameEl = $("#frame"), zoomEl = $("#zoom"), uartWarnEl = $("#uart-warn"), toastEl = $("#toast");
     const dec = new TextDecoder();
+    const enc = new TextEncoder();
+
+    function showToast(msg, isErr = false) {
+      toastEl.textContent = msg;
+      toastEl.classList.toggle("err", !!isErr);
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+    }
+    window.onAppToast = showToast;
 
     function haptic(ms = 14) {
       if (hapticOn && window.AndroidUSB && window.AndroidUSB.vibrate) {
@@ -413,12 +442,18 @@ STRING Ola do Bruce OTG!</textarea>
       });
     });
 
+    function cleanText(t) {
+      return t.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").replace(/\r/g, "");
+    }
+
     function appendLog(t) {
-      logEl.textContent += t;
+      const clean = cleanText(t);
+      if (!clean) return;
+      logEl.textContent += clean;
       if (logEl.textContent.length > 20000) logEl.textContent = logEl.textContent.slice(-14000);
       logEl.scrollTop = logEl.scrollHeight;
       if (!$("#pane-cmds").classList.contains("hidden")) {
-        replyEl.textContent += t;
+        replyEl.textContent += clean;
         if (replyEl.textContent.length > 4000) replyEl.textContent = replyEl.textContent.slice(-2800);
         replyEl.scrollTop = replyEl.scrollHeight;
       }
@@ -469,21 +504,30 @@ STRING Ola do Bruce OTG!</textarea>
       18:["x","y","center","ms","fs","file"], 19:["x","y","fg"], 20:["x","y","h","fg"],
       21:["x","y","w","fg"], 99:["w","h","rotation"]
     };
+    const SIGNED_KEYS = new Set(["x","y","x1","y1","x2","y2","x3","y3","bx","by","startAngle","endAngle"]);
 
     function renderTFT(data) {
       let ptr = 0, offset = 0;
       const val = (t) => {
         if (t === "int8") return data[ptr++];
-        if (t === "int16") { const v = (data[ptr] << 8) | data[ptr + 1]; ptr += 2; return v; }
-        const n = parseInt(t.slice(1), 10); const s = dec.decode(data.subarray(ptr, ptr + n)); ptr += n; return s;
+        if (t === "int16" || t === "uint16") {
+          const v = (data[ptr] << 8) | data[ptr + 1];
+          ptr += 2;
+          return t === "int16" && v >= 0x8000 ? v - 0x10000 : v;
+        }
+        const n = parseInt(t.slice(1), 10);
+        const s = dec.decode(data.subarray(ptr, ptr + n));
+        ptr += n;
+        return s;
       };
       const parse = (fn, size) => {
-        const ks = KEYS[fn]; if (!ks) return {};
+        const ks = KEYS[fn];
+        if (!ks) return null;
         const o = {}; let left = size - 3;
         for (const k of ks) {
           if (k === "txt" || k === "file") o[k] = val(`s${Math.max(0, left)}`);
           else if (k === "rotation" || k === "fs") { left -= 1; o[k] = val("int8"); }
-          else { left -= 2; o[k] = val("int16"); }
+          else { left -= 2; o[k] = val(SIGNED_KEYS.has(k) ? "int16" : "uint16"); }
         }
         return o;
       };
@@ -491,15 +535,19 @@ STRING Ola do Bruce OTG!</textarea>
       ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
       ctx.imageSmoothingEnabled = false;
 
-      while (offset < data.length) {
+      while (offset + 3 <= data.length) {
         if (data[offset] !== 0xaa) break;
-        receivedDisplayPacket = true;
-        uartWarnEl.classList.add("hidden");
-        ptr = offset + 1;
-        const size = val("int8"), fn = val("int8");
-        if (size <= 0) break;
+        const size = data[offset + 1];
+        const fn = data[offset + 2];
+        if (size < 3 || offset + size > data.length) break;
+        ptr = offset + 3;
         offset += size;
         const i = parse(fn, size);
+        if (!i) continue;
+
+        receivedDisplayPacket = true;
+        pktCount++;
+        uartWarnEl.classList.add("hidden");
         ctx.lineWidth = 1; ctx.beginPath();
         switch (fn) {
           case 99:
@@ -552,11 +600,25 @@ STRING Ola do Bruce OTG!</textarea>
           case 21: ctx.fillStyle = color565(i.fg); ctx.fillRect(i.x, i.y, i.w, 1); break;
         }
       }
+      pktBadge.textContent = `${pktCount} pkt`;
     }
 
-    function concat(a, b) {
-      const c = new Uint8Array(a.length + b.length);
-      c.set(a, 0); c.set(b, a.length); return c;
+    function appendRx(chunk) {
+      if (rxLen + chunk.length > rxBytes.length) {
+        let nextCap = rxBytes.length * 2;
+        while (nextCap < rxLen + chunk.length) nextCap *= 2;
+        const bigger = new Uint8Array(nextCap);
+        bigger.set(rxBytes.subarray(0, rxLen), 0);
+        rxBytes = bigger;
+      }
+      rxBytes.set(chunk, rxLen);
+      rxLen += chunk.length;
+    }
+
+    function consumeRx(count) {
+      if (count >= rxLen) { rxLen = 0; return; }
+      rxBytes.copyWithin(0, count, rxLen);
+      rxLen -= count;
     }
 
     function beginDump() {
@@ -575,22 +637,32 @@ STRING Ola do Bruce OTG!</textarea>
       const bin = atob(b64);
       const chunk = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) chunk[i] = bin.charCodeAt(i);
-      rxBuffer = concat(rxBuffer, chunk);
-      while (rxBuffer.length) {
-        if (rxBuffer[0] === 0xaa) {
-          if (rxBuffer.length < 2) break;
-          const size = rxBuffer[1];
-          if (size <= 0) { rxBuffer = rxBuffer.slice(1); continue; }
-          if (rxBuffer.length < size) break;
-          const pkt = rxBuffer.slice(0, size);
-          rxBuffer = rxBuffer.slice(size);
+      appendRx(chunk);
+
+      let pos = 0;
+      while (pos < rxLen) {
+        if (rxBytes[pos] === 0xaa) {
+          if (rxLen - pos < 3) break;
+          const size = rxBytes[pos + 1];
+          const fn = rxBytes[pos + 2];
+          // Valida cabecalho antes de aguardar pacote completo (evita travar em ruido serial)
+          if (size < 3 || size > 180 || !(fn in KEYS)) {
+            pos += 1;
+            continue;
+          }
+          if (rxLen - pos < size) break;
+          const pkt = rxBytes.subarray(pos, pos + size);
           renderTFT(pkt);
+          pos += size;
           continue;
         }
-        const idx = rxBuffer.indexOf(0xaa);
-        const textChunk = idx === -1 ? rxBuffer : rxBuffer.slice(0, idx);
-        rxBuffer = idx === -1 ? new Uint8Array() : rxBuffer.slice(idx);
-        const txt = dec.decode(textChunk);
+        let nextAA = -1;
+        for (let i = pos; i < rxLen; i++) {
+          if (rxBytes[i] === 0xaa) { nextAA = i; break; }
+        }
+        const end = nextAA === -1 ? rxLen : nextAA;
+        const txt = dec.decode(rxBytes.subarray(pos, end));
+        pos = end;
         if (captureDump !== null) {
           captureDump += txt;
           if (captureDump.includes("[End of Dump]")) {
@@ -599,7 +671,7 @@ STRING Ola do Bruce OTG!</textarea>
             const s = raw.indexOf("AA");
             const hex = (s >= 0 ? raw.slice(s) : raw).replace(/\[End of Dump\][\s\S]*$/i, "").replace(/[^0-9A-Fa-f]/g, "");
             const len = hex.length & ~1;
-            if (len >= 2) {
+            if (len >= 6) {
               const arr = new Uint8Array(len / 2);
               for (let k = 0; k < len; k += 2) arr[k / 2] = parseInt(hex.substr(k, 2), 16);
               renderTFT(arr);
@@ -608,14 +680,15 @@ STRING Ola do Bruce OTG!</textarea>
         } else {
           appendLog(txt);
         }
-        if (idx === -1) break;
       }
+      if (pos > 0) consumeRx(pos);
     };
 
     window.onUsbStatus = function(isConn, label, vid) {
       connected = !!isConn;
       currentVid = vid || 0;
       clearTimeout(uartCheckTimer);
+      clearTimeout(retryStartTimer);
       clearTimeout(dumpTimer);
       captureDump = null;
       uartWarnEl.classList.add("hidden");
@@ -629,11 +702,20 @@ STRING Ola do Bruce OTG!</textarea>
 
       if (connected) {
         receivedDisplayPacket = false;
+        pktCount = 0;
+        pktBadge.textContent = "0 pkt";
         logEl.textContent = "";
-        rxBuffer = new Uint8Array();
+        rxLen = 0;
         sendCmd("display start");
         beginDump();
-        if (currentVid !== 0x303A) {
+        if (currentVid === 0x303A) {
+          retryStartTimer = setTimeout(() => {
+            if (connected && !receivedDisplayPacket) {
+              sendCmd("display start");
+              beginDump();
+            }
+          }, 1600);
+        } else {
           uartCheckTimer = setTimeout(() => {
             if (connected && !receivedDisplayPacket) uartWarnEl.classList.remove("hidden");
           }, 2000);
@@ -655,70 +737,123 @@ STRING Ola do Bruce OTG!</textarea>
       if (window.AndroidUSB) window.AndroidUSB.sendText(txt);
     }
 
+    function sendNav(dir) {
+      // No Bruce CLI, 'nav menu' nao existe; long-press em select equivale a 'nav sel 600'
+      const cmd = dir === "menu" ? "nav sel 600" : "nav " + dir;
+      sendCmd(cmd);
+    }
+
     $("#btnConnect").addEventListener("click", () => window.AndroidUSB && window.AndroidUSB.connect());
     $("#btnDisconnect").addEventListener("click", () => window.AndroidUSB && window.AndroidUSB.disconnect());
     $("#btnDump").addEventListener("click", () => { haptic(10); beginDump(); });
     $("#btnFull").addEventListener("click", () => { haptic(10); frameEl.classList.toggle("expanded"); });
     $("#btnExitFull").addEventListener("click", () => frameEl.classList.remove("expanded"));
 
-    // D-Pad e atalhos
+    // D-Pad com suporte a segurar (repeat) em cima/baixo
     $$(".navbtn").forEach((b) => {
-      b.addEventListener("click", () => {
-        haptic(14);
+      let repTimer = null, repInterval = null;
+      const fire = () => {
+        haptic(12);
         b.classList.add("active");
-        setTimeout(() => b.classList.remove("active"), 110);
-        sendCmd("nav " + b.dataset.dir);
+        setTimeout(() => b.classList.remove("active"), 100);
+        sendNav(b.dataset.dir);
+      };
+      const stopRep = () => { clearTimeout(repTimer); clearInterval(repInterval); };
+
+      b.addEventListener("click", (e) => {
+        if (b.dataset.repeated === "1") { b.dataset.repeated = "0"; e.preventDefault(); return; }
+        fire();
       });
+      if (b.dataset.repeat === "1") {
+        b.addEventListener("touchstart", () => {
+          b.dataset.repeated = "0";
+          repTimer = setTimeout(() => {
+            b.dataset.repeated = "1";
+            fire();
+            repInterval = setInterval(fire, 170);
+          }, 380);
+        }, { passive: true });
+        b.addEventListener("touchend", stopRep, { passive: true });
+        b.addEventListener("touchcancel", stopRep, { passive: true });
+      }
     });
     $$(".preset").forEach((b) => b.addEventListener("click", () => { haptic(10); sendCmd(b.dataset.cmd); }));
+
+    // Persistencia local de LED e Script
+    const savedLed = localStorage.getItem("otg_led_hex");
+    if (savedLed) $("#led-picker").value = savedLed;
+    const savedPath = localStorage.getItem("otg_script_path");
+    if (savedPath) $("#script-path").value = savedPath;
+    const savedBody = localStorage.getItem("otg_script_body");
+    if (savedBody) $("#script-body").value = savedBody;
 
     // Acoes: LED RGB
     $("#btn-led-apply").addEventListener("click", () => {
       haptic(12);
-      const hex = $("#led-picker").value.replace("#", "");
-      sendCmd("led hex " + hex);
+      const val = $("#led-picker").value;
+      localStorage.setItem("otg_led_hex", val);
+      sendCmd("led hex " + val.replace("#", ""));
+      showToast("Cor LED enviada: " + val.toUpperCase());
     });
     $$(".swatch").forEach((b) => b.addEventListener("click", () => {
       haptic(12);
       $("#led-picker").value = "#" + b.dataset.led;
+      localStorage.setItem("otg_led_hex", "#" + b.dataset.led);
       sendCmd("led hex " + b.dataset.led);
+      showToast("LED: " + b.textContent);
     }));
     $("#led-bright").addEventListener("input", (e) => { $("#led-br-val").textContent = e.target.value; });
-    $("#led-bright").addEventListener("change", (e) => sendCmd("led brightness " + e.target.value));
-    $("#led-effect").addEventListener("change", (e) => sendCmd("led effect " + e.target.value));
+    $("#led-bright").addEventListener("change", (e) => {
+      sendCmd("led brightness " + e.target.value);
+      showToast(`Brilho LED: ${e.target.value}%`);
+    });
+    $("#led-effect").addEventListener("change", (e) => {
+      sendCmd("led effect " + e.target.value);
+      showToast("Efeito LED #" + e.target.value);
+    });
 
     // Acoes: Apps diretos
     $$(".app-open").forEach((b) => b.addEventListener("click", () => {
       haptic(14);
       sendCmd("loader open " + b.dataset.app);
       $$(".tab-btn")[0].click();
+      showToast("Abrindo " + b.dataset.app);
     }));
 
     // Acoes: Wi-Fi
     $("#btn-wifi-save").addEventListener("click", () => {
       const s = $("#wifi-ssid").value.trim(), p = $("#wifi-pwd").value;
-      if (!s || !p) { alert("Informe SSID e senha."); return; }
+      if (!s || !p) { showToast("Informe SSID e senha.", true); return; }
       haptic(14);
       sendCmd(`wifi add "${s}" "${p}"`);
+      showToast("Wi-Fi salvo no Bruce!");
       appendLog(`\n[App] Rede salva. Use "Conectar" ou reinicie.\n`);
     });
 
     // Acoes: Scripts / Storage
+    $("#script-path").addEventListener("input", (e) => localStorage.setItem("otg_script_path", e.target.value));
+    $("#script-body").addEventListener("input", (e) => localStorage.setItem("otg_script_body", e.target.value));
     $("#btn-load-ducky").addEventListener("click", () => {
       $("#script-path").value = "/badusb/teste.txt";
       $("#script-body").value = "DELAY 500\nGUI r\nDELAY 400\nSTRING notepad\nENTER\nDELAY 600\nSTRING Ola do Bruce OTG!";
+      localStorage.setItem("otg_script_path", $("#script-path").value);
+      localStorage.setItem("otg_script_body", $("#script-body").value);
     });
     $("#btn-load-bjs").addEventListener("click", () => {
       $("#script-path").value = "/scripts/hello.js";
       $("#script-body").value = 'var disp = require("display");\ndisp.fill(0);\ndisp.drawString("Bruce OTG JS!", 10, 20);';
+      localStorage.setItem("otg_script_path", $("#script-path").value);
+      localStorage.setItem("otg_script_body", $("#script-body").value);
     });
     $("#btn-save-fs").addEventListener("click", () => {
       const path = $("#script-path").value.trim();
       const body = $("#script-body").value;
-      if (!path || !window.AndroidUSB) return;
+      if (!path) { showToast("Informe o caminho do arquivo.", true); return; }
+      if (!window.AndroidUSB) return;
+      const byteSize = enc.encode(body).length + 32;
       haptic(16);
-      window.AndroidUSB.sendBlock(`storage write ${path}`, body);
-      appendLog(`\n[App] Gravando ${path} na LittleFS...\n`);
+      window.AndroidUSB.sendBlock(`storage write ${path} ${byteSize}`, body);
+      appendLog(`\n[App] Gravando ${path} (${byteSize} bytes) na LittleFS...\n`);
     });
     $("#btn-run-badusb").addEventListener("click", () => {
       if (!confirm("Executar BadUSB via USB-OTG? A porta USB vai virar teclado HID temporariamente.")) return;
@@ -728,6 +863,7 @@ STRING Ola do Bruce OTG!</textarea>
 
     // Terminal
     $("#btnClear").addEventListener("click", () => { logEl.textContent = ""; replyEl.textContent = ""; });
+    $("#btn-clear-reply").addEventListener("click", () => { replyEl.textContent = ""; });
     $$(".term-quick").forEach((b) => b.addEventListener("click", () => { haptic(10); sendCmd(b.dataset.cmd); }));
     $("#btnSend").addEventListener("click", () => {
       const el = $("#cmd");
@@ -750,13 +886,27 @@ STRING Ola do Bruce OTG!</textarea>
       }
     });
 
+    // Suporte a teclado fisico (Bluetooth / DeX)
+    const KMAP = {
+      ArrowUp:"up", ArrowDown:"down", ArrowLeft:"prev", ArrowRight:"next",
+      Enter:"sel", Escape:"esc", Backspace:"esc", PageUp:"nextpage", PageDown:"prevpage"
+    };
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key in KMAP && !$("#pane-nav").classList.contains("hidden")) {
+        e.preventDefault();
+        sendNav(KMAP[e.key]);
+      }
+    });
+
     // Gestos de deslize direto na tela
     let ts = null, lt = null, ltrig = false;
     frameEl.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 1) return;
       ts = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       ltrig = false;
-      lt = setTimeout(() => { ltrig = true; haptic(24); sendCmd("nav esc"); }, 500);
+      lt = setTimeout(() => { ltrig = true; haptic(24); sendNav("esc"); }, 500);
     }, { passive: true });
     frameEl.addEventListener("touchend", (e) => {
       clearTimeout(lt);
@@ -765,40 +915,46 @@ STRING Ola do Bruce OTG!</textarea>
       const dy = e.changedTouches[0].clientY - ts.y;
       ts = null;
       haptic(12);
-      if (Math.hypot(dx, dy) < 22) sendCmd("nav sel");
-      else if (Math.abs(dx) > Math.abs(dy)) sendCmd("nav " + (dx > 0 ? "next" : "prev"));
-      else sendCmd("nav " + (dy > 0 ? "down" : "up"));
+      if (Math.hypot(dx, dy) < 22) sendNav("sel");
+      else if (Math.abs(dx) > Math.abs(dy)) sendNav(dx > 0 ? "next" : "prev");
+      else sendNav(dy > 0 ? "down" : "up");
     }, { passive: true });
 
-    // Catalogo visual de comandos do Bruce
+    // Catalogo visual de comandos do Bruce (verificado em src/core/serial_commands/)
     const COMMANDS = [
-      { cat:"Sistema", title:"Info Completa da Placa", desc:"Mostra modelo do chip, Flash, PSRAM livre, bateria, rede e versão do Bruce.", build:() => "info", fields:[] },
-      { cat:"Sistema", title:"Memória Livre & Tempo Ligado", desc:"Exibe RAM/Heap livre e uptime desde o boot.", build:() => "free && uptime", fields:[] },
-      { cat:"Sistema", title:"Listar Opções do Menu (JSON)", desc:"Retorna todas as opções visíveis na tela atual do Bruce em formato JSON.", build:() => "optionsJSON", fields:[] },
+      { cat:"Sistema", title:"Info Completa da Placa", desc:"Mostra versão do Bruce, SDK, MAC e status Wi-Fi.", build:() => "info", fields:[] },
+      { cat:"Sistema", title:"Memória Livre & Tempo Ligado", desc:"Exibe Heap/PSRAM livre e uptime desde o boot.", build:() => "free && uptime", fields:[] },
+      { cat:"Sistema", title:"Listar Opções do Menu (JSON)", desc:"Retorna todas as opções visíveis na tela atual em formato JSON.", build:() => "optionsJSON", fields:[] },
       { cat:"Sistema", title:"Escolher Item do Menu por Índice", desc:"Seleciona diretamente uma opção numérica do menu atual sem usar setas.", build:(v) => `options ${v.idx}`, fields:[{k:"idx",label:"Índice",type:"number",val:"0",min:0,max:50}] },
+      { cat:"Sistema", title:"Listar Apps do Menu Principal", desc:"Lista todos os apps aceitos por 'loader open'.", build:() => "loader list", fields:[] },
       { cat:"Sistema", title:"Scanner de Barramento I2C", desc:"Procura módulos conectados no I2C (como o PN532 NFC no endereço 0x24).", build:() => "i2c", fields:[] },
 
       { cat:"Config", title:"Ver Todas as Configurações (bruce.conf)", desc:"Imprime o JSON completo de configurações salvas no ESP32-S3.", build:() => "settings", fields:[] },
       { cat:"Config", title:"Wi-Fi Automático no Boot", desc:"Define se o Bruce tenta conectar no Wi-Fi salvo assim que liga.", build:(v) => `settings wifiAtStartup ${v.en}`, fields:[{k:"en",label:"Estado",type:"select",val:"1",opts:[["1","Ativado (1)"],["0","Desativado (0)"]]}] },
       { cat:"Config", title:"Rotação do Display Virtual", desc:"Altera a orientação da tela do Bruce (1 = Paisagem 320×240).", build:(v) => `settings rot ${v.r}`, fields:[{k:"r",label:"Rotação",type:"select",val:"1",opts:[["1","1 - Paisagem"],["3","3 - Paisagem Inv."],["0","0 - Retrato"],["2","2 - Retrato Inv."]]}] },
+      { cat:"Config", title:"Som / Buzzer", desc:"Ativa ou silencia feedback sonoro caso haja buzzer ligado.", build:(v) => `settings soundEnabled ${v.en}`, fields:[{k:"en",label:"Som",type:"select",val:"1",opts:[["1","Ativado (1)"],["0","Desativado (0)"]]}] },
+      { cat:"Config", title:"Brilho da Tela", desc:"Ajusta brilho padrão (0–100) salvo em bruce.conf.", build:(v) => `settings bright ${v.b}`, fields:[{k:"b",label:"0-100",type:"number",val:"100",min:0,max:100}] },
       { cat:"Config", title:"Modo Desenvolvedor (devMode)", desc:"Habilita opções avançadas de debug e recursos extras no Bruce.", build:(v) => `settings devMode ${v.en}`, fields:[{k:"en",label:"DevMode",type:"select",val:"1",opts:[["1","Ativado (1)"],["0","Desativado (0)"]]}] },
-      { cat:"Config", title:"Definir Pinos IR TX / RX", desc:"Configura os pinos usados para transmissor ou receptor Infravermelho (ex: TX=5, RX=4).", build:(v) => `settings ${v.pinName} ${v.gpio}`, fields:[{k:"pinName",label:"Pino",type:"select",val:"irTx",opts:[["irTx","IR TX"],["irRx","IR RX"],["rfTx","RF TX"],["rfRx","RF RX"]]},{k:"gpio",label:"GPIO",type:"number",val:"5",min:0,max:48}] },
+      { cat:"Config", title:"Definir Pinos IR / RF", desc:"Configura os GPIOs usados para transmissor/receptor IR ou RF (ex: TX=5, RX=4).", build:(v) => `settings ${v.pinName} ${v.gpio}`, fields:[{k:"pinName",label:"Pino",type:"select",val:"irTx",opts:[["irTx","IR TX"],["irRx","IR RX"],["rfTx","RF TX"],["rfRx","RF RX"]]},{k:"gpio",label:"GPIO",type:"number",val:"5",min:0,max:48}] },
       { cat:"Config", title:"Login da WebUI (Usuário e Senha)", desc:"Altera usuário e senha do painel HTTP (separados por vírgula).", build:(v) => `settings webUI ${v.cred}`, fields:[{k:"cred",label:"user,senha",type:"text",val:"admin,bruce"}] },
       { cat:"Config", title:"SSID e Senha do AP BruceNet", desc:"Personaliza o nome e a senha do Wi-Fi Access Point criado pelo ESP.", build:(v) => `settings wifiAp ${v.ap}`, fields:[{k:"ap",label:"ssid,senha",type:"text",val:"BruceNet,brucenet"}] },
 
-      { cat:"Wi-Fi", title:"Conectar / Desconectar Wi-Fi", desc:"Ativa conexão em rede conhecida (ou sobe AP se não houver rede) ou desliga o Wi-Fi.", build:(v) => `wifi ${v.st}`, fields:[{k:"st",label:"Ação",type:"select",val:"on",opts:[["on","wifi on (Conectar/AP)"],["off","wifi off (Desligar)"]]}] },
+      { cat:"Wi-Fi", title:"Conectar / Desconectar Wi-Fi", desc:"Ativa conexão em rede conhecida (ou sobe AP) ou desliga o Wi-Fi.", build:(v) => `wifi ${v.st}`, fields:[{k:"st",label:"Ação",type:"select",val:"on",opts:[["on","wifi on (Conectar/AP)"],["off","wifi off (Desligar)"]]}] },
       { cat:"Wi-Fi", title:"Iniciar WebUI (AP ou Rede Local)", desc:"Abre o servidor Web do Bruce em modo Access Point ou na rede Wi-Fi salva.", build:(v) => v.mode, fields:[{k:"mode",label:"Modo",type:"select",val:"webui",opts:[["webui","Modo AP (BruceNet)"],["webui -noAp","Modo Rede Local (STA)"]]}] },
       { cat:"Wi-Fi", title:"Scanner de Hosts na Rede (ARP)", desc:"Varre dispositivos conectados na mesma rede Wi-Fi (necessário estar em STA).", build:() => "arp", fields:[] },
 
       { cat:"Tela", title:"Mudar Cor Principal da Interface", desc:"Troca a cor do tema da tela do Bruce usando seletor hexadecimal.", build:(v) => `screen color hex ${v.hex.replace('#','')}`, fields:[{k:"hex",label:"Cor",type:"color",val:"#00e5a3"}] },
-      { cat:"Tela", title:"Controle do Streaming da Tela", desc:"Ativa, sincroniza ou pausa o espelhamento binário da tela pela USB.", build:(v) => `display ${v.act}`, fields:[{k:"act",label:"Modo",type:"select",val:"dump",opts:[["dump","display dump (Atualizar)"],["start","display start (Streaming)"],["stop","display stop (Pausar)"],["info","display info (Resolução)"]]}] },
+      { cat:"Tela", title:"Controle do Streaming da Tela", desc:"Ativa, sincroniza, pausa ou consulta a resolução do espelhamento USB.", build:(v) => `display ${v.act}`, fields:[{k:"act",label:"Modo",type:"select",val:"dump",opts:[["dump","display dump (Atualizar)"],["start","display start (Streaming)"],["stop","display stop (Pausar)"],["info","display info (Resolução)"]]}] },
 
       { cat:"LED", title:"Definir Cor RGB do LED (GPIO 48)", desc:"Ajusta a cor do LED WS2812 onboard em valores R, G e B (0–255).", build:(v) => `led rgb ${v.r} ${v.g} ${v.b}`, fields:[{k:"r",label:"R",type:"number",val:"0",min:0,max:255},{k:"g",label:"G",type:"number",val:"229",min:0,max:255},{k:"b",label:"B",type:"number",val:"163",min:0,max:255}] },
+      { cat:"LED", title:"Efeito do LED RGB (0–9)", desc:"Alterna entre efeitos nativos de animação do LED WS2812.", build:(v) => `led effect ${v.fx}`, fields:[{k:"fx",label:"Efeito",type:"select",val:"0",opts:[["0","0 - Sólido"],["1","1 - Respirar"],["2","2 - Ciclo de Cores"],["3","3 - Roda de Cores"],["4","4 - Chase"],["5","5 - Chase Tail"],["6","6 - Arco-íris Chase"],["7","7 - Arco-íris Respirar"],["8","8 - Disco"],["9","9 - Fogo"]]}] },
+      { cat:"LED", title:"Brilho do LED RGB (0–100%)", desc:"Controla a intensidade máxima do LED WS2812 onboard.", build:(v) => `led brightness ${v.br}`, fields:[{k:"br",label:"0-100",type:"number",val:"50",min:0,max:100}] },
 
       { cat:"Arquivos", title:"Listar Arquivos (LittleFS / SD)", desc:"Mostra pastas e arquivos salvos no armazenamento ativo.", build:(v) => `storage list ${v.path}`, fields:[{k:"path",label:"Pasta",type:"text",val:"/"}] },
       { cat:"Arquivos", title:"Espaço Livre (LittleFS ou SD)", desc:"Exibe capacidade total, usada e livre da memória interna ou cartão SD.", build:(v) => `storage free ${v.fs}`, fields:[{k:"fs",label:"Storage",type:"select",val:"littlefs",opts:[["littlefs","LittleFS (Flash Interna)"],["sd","SD (Cartão microSD)"]]}] },
-      { cat:"Arquivos", title:"Ler Arquivo de Texto", desc:"Exibe o conteúdo de um arquivo salvo na LittleFS ou SD.", build:(v) => `storage read ${v.path}`, fields:[{k:"path",label:"Arquivo",type:"text",val:"/bruce.conf"}] },
+      { cat:"Arquivos", title:"Ler Arquivo / Ver Detalhes (stat)", desc:"Lê conteúdo ou mostra tamanho e tipo de um arquivo.", build:(v) => `storage ${v.act} ${v.path}`, fields:[{k:"act",label:"Ação",type:"select",val:"read",opts:[["read","Ler (read)"],["stat","Detalhes (stat)"]]},{k:"path",label:"Arquivo",type:"text",val:"/bruce.conf"}] },
       { cat:"Arquivos", title:"Criar Pasta / Remover Arquivo", desc:"Cria um diretório ou exclui um arquivo no armazenamento.", build:(v) => `storage ${v.act} ${v.path}`, fields:[{k:"act",label:"Ação",type:"select",val:"mkdir",opts:[["mkdir","Criar Pasta"],["remove","Remover Arquivo"]]},{k:"path",label:"Caminho",type:"text",val:"/meus_scripts"}] },
+      { cat:"Arquivos", title:"Renomear Arquivo", desc:"Altera o nome ou caminho de um arquivo existente.", build:(v) => `storage rename ${v.src} ${v.dst}`, fields:[{k:"src",label:"Origem",type:"text",val:"/a.txt"},{k:"dst",label:"Destino",type:"text",val:"/b.txt"}] },
 
       { cat:"GPIO", title:"Configurar Modo do Pino GPIO", desc:"Define um pino livre como Entrada (0) ou Saída (1).", build:(v) => `gpio mode ${v.pin} ${v.mode}`, fields:[{k:"pin",label:"GPIO",type:"number",val:"2",min:0,max:48},{k:"mode",label:"Modo",type:"select",val:"1",opts:[["1","1 - Saída (OUTPUT)"],["0","0 - Entrada (INPUT)"]]}] },
       { cat:"GPIO", title:"Ligar / Desligar / Ler Pino GPIO", desc:"Define nível lógico HIGH/LOW ou lê o estado atual de um GPIO.", build:(v) => v.act === "read" ? `gpio read ${v.pin}` : `gpio set ${v.pin} ${v.act}`, fields:[{k:"pin",label:"GPIO",type:"number",val:"2",min:0,max:48},{k:"act",label:"Ação",type:"select",val:"1",opts:[["1","HIGH (1)"],["0","LOW (0)"],["read","Ler Estado"]]}] },
@@ -874,6 +1030,7 @@ STRING Ola do Bruce OTG!</textarea>
           } else {
             sendCmd(finalCmd, true);
           }
+          showToast("Comando enviado");
         });
         card.querySelector(".btn-to-term").addEventListener("click", () => {
           $("#cmd").value = c.build(vals);

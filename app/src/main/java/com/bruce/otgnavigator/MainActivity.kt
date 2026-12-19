@@ -28,7 +28,10 @@ import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import com.hoho.android.usbserial.util.SerialInputOutputManager
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
 
@@ -37,6 +40,9 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
     private lateinit var vibrator: Vibrator
 
     private val portLock = Any()
+    private val txExecutor = Executors.newSingleThreadExecutor()
+    private val destroyed = AtomicBoolean(false)
+
     private var serialPort: UsbSerialPort? = null
     private var ioManager: SerialInputOutputManager? = null
     private var activeDeviceId: Int = -1
@@ -50,6 +56,7 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
         private const val ACTION_USB_PERMISSION = "com.bruce.otgnavigator.USB_PERMISSION"
         private const val BAUD_RATE = 115200
         private const val VID_ESPRESSIF = 0x303A
+        private const val WRITE_TIMEOUT_MS = 1000
     }
 
     private val usbReceiver = object : BroadcastReceiver() {
@@ -100,7 +107,8 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
         }
 
         webView = WebView(this).apply {
-            setBackgroundColor(0xFF080B10.toInt())
+            setBackgroundColor(0xFF070A0F.toInt())
+            fitsSystemWindows = true
             overScrollMode = View.OVER_SCROLL_NEVER
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -155,9 +163,13 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
     }
 
     override fun onDestroy() {
+        destroyed.set(true)
         super.onDestroy()
-        sendRawDirect("display stop\r\n")
+        if (activeVendorId == VID_ESPRESSIF) {
+            sendRawDirect("display stop\r\n", 250)
+        }
         disconnectPort(null)
+        txExecutor.shutdownNow()
         if (receiverRegistered) {
             unregisterReceiver(usbReceiver)
             receiverRegistered = false
@@ -203,6 +215,7 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
     }
 
     private fun openDevice(device: UsbDevice, existingDriver: UsbSerialDriver? = null) {
+        var statusToSend: Triple<Boolean, String, Int>? = null
         synchronized(portLock) {
             disconnectPortLocked(null)
             val driver = existingDriver
@@ -210,48 +223,60 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
                 ?: CdcAcmSerialDriver(device)
             val connection = usbManager.openDevice(device)
             if (connection == null) {
-                notifyStatus(false, "Falha ao abrir conexao USB", device.vendorId)
-                return
-            }
-            val port = driver.ports.firstOrNull()
-            if (port == null) {
-                connection.close()
-                notifyStatus(false, "Nenhuma porta serial encontrada", device.vendorId)
-                return
-            }
-            try {
-                port.open(connection)
-                port.setParameters(BAUD_RATE, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
-                try {
-                    if (device.vendorId == VID_ESPRESSIF) {
-                        port.dtr = true
-                        port.rts = false
-                    } else {
-                        port.dtr = false
-                        port.rts = false
+                statusToSend = Triple(false, "Falha ao abrir conexao USB", device.vendorId)
+            } else {
+                val port = driver.ports.firstOrNull()
+                if (port == null) {
+                    connection.close()
+                    statusToSend = Triple(false, "Nenhuma porta serial encontrada", device.vendorId)
+                } else {
+                    try {
+                        port.open(connection)
+                        port.setParameters(BAUD_RATE, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+                        try {
+                            if (device.vendorId == VID_ESPRESSIF) {
+                                port.dtr = true
+                                port.rts = false
+                            } else {
+                                // Pontes UART (CH343/CP210x): mantem DTR/RTS baixos para nao resetar a placa
+                                port.dtr = false
+                                port.rts = false
+                            }
+                        } catch (_: Exception) {
+                        }
+                        serialPort = port
+                        activeDeviceId = device.deviceId
+                        activeVendorId = device.vendorId
+                        ioManager = SerialInputOutputManager(port, this).also { it.start() }
+                        val label = device.productName?.takeIf { it.isNotBlank() }
+                            ?: String.format("USB %04X:%04X", device.vendorId, device.productId)
+                        statusToSend = Triple(true, label, device.vendorId)
+                    } catch (e: Exception) {
+                        disconnectPortLocked(null)
+                        statusToSend = Triple(false, "Erro USB: ${e.message}", 0)
                     }
-                } catch (_: Exception) {
                 }
-                serialPort = port
-                activeDeviceId = device.deviceId
-                activeVendorId = device.vendorId
-                ioManager = SerialInputOutputManager(port, this).also { it.start() }
-                val label = device.productName?.takeIf { it.isNotBlank() }
-                    ?: String.format("USB %04X:%04X", device.vendorId, device.productId)
-                notifyStatus(true, label, device.vendorId)
-            } catch (e: Exception) {
-                disconnectPortLocked("Erro USB: ${e.message}")
             }
         }
+        statusToSend?.let { (ok, msg, vid) -> notifyStatus(ok, msg, vid) }
     }
 
     private fun disconnectPort(reason: String?) {
         synchronized(portLock) {
-            disconnectPortLocked(reason)
+            disconnectPortLocked(null)
+        }
+        if (reason != null) {
+            notifyStatus(false, reason, 0)
+        } else {
+            runOnUiThread {
+                if (!destroyed.get() && !isFinishing && !isDestroyed) {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
         }
     }
 
-    private fun disconnectPortLocked(reason: String?) {
+    private fun disconnectPortLocked(@Suppress("UNUSED_PARAMETER") unused: String?) {
         ioManager?.let {
             it.listener = null
             it.stop()
@@ -264,40 +289,34 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
         serialPort = null
         activeDeviceId = -1
         activeVendorId = 0
-        if (reason != null) {
-            notifyStatus(false, reason, 0)
-        } else {
-            runOnUiThread {
-                if (!isFinishing && !isDestroyed) {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
-            }
-        }
     }
 
-    private fun sendRawDirect(payload: String) {
+    private fun sendRawDirect(payload: String, timeoutMs: Int = WRITE_TIMEOUT_MS): Boolean {
+        val bytes = payload.toByteArray(Charsets.UTF_8)
         synchronized(portLock) {
-            val port = serialPort ?: return
-            try {
-                port.write(payload.toByteArray(Charsets.UTF_8), 800)
+            val port = serialPort ?: return false
+            return try {
+                port.write(bytes, timeoutMs)
+                true
             } catch (_: Exception) {
+                false
             }
         }
     }
 
     override fun onNewData(data: ByteArray) {
+        if (destroyed.get() || data.isEmpty()) return
         val b64 = Base64.encodeToString(data, Base64.NO_WRAP)
         runOnUiThread {
-            if (!isFinishing && !isDestroyed && pageReady) {
+            if (!destroyed.get() && !isFinishing && !isDestroyed && pageReady) {
                 webView.evaluateJavascript("window.onUsbBytes && window.onUsbBytes('$b64');", null)
             }
         }
     }
 
     override fun onRunError(e: Exception) {
-        runOnUiThread {
-            disconnectPort("Desconectado (${e.message ?: "erro IO"})")
-        }
+        if (destroyed.get()) return
+        disconnectPort("Desconectado (${e.message ?: "erro IO"})")
     }
 
     private fun notifyStatus(connected: Boolean, label: String, vendorId: Int) {
@@ -305,14 +324,29 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
         lastStatusLabel = label
         val safe = JSONObject.quote(label)
         runOnUiThread {
-            if (isFinishing || isDestroyed) return@runOnUiThread
+            if (destroyed.get() || isFinishing || isDestroyed) return@runOnUiThread
             if (connected) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
             if (pageReady) {
-                webView.evaluateJavascript("window.onUsbStatus && window.onUsbStatus($connected, $safe, $vendorId);", null)
+                webView.evaluateJavascript(
+                    "window.onUsbStatus && window.onUsbStatus($connected, $safe, $vendorId);",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun notifyAppMessage(msg: String, isError: Boolean = false) {
+        val safe = JSONObject.quote(msg)
+        runOnUiThread {
+            if (!destroyed.get() && !isFinishing && !isDestroyed && pageReady) {
+                webView.evaluateJavascript(
+                    "window.onAppToast && window.onAppToast($safe, $isError);",
+                    null
+                )
             }
         }
     }
@@ -325,8 +359,26 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
 
         @JavascriptInterface
         fun disconnect() {
-            sendRawDirect("display stop\r\n")
-            disconnectPort("Desconectado")
+            txExecutor.execute {
+                sendRawDirect("display stop\r\n", 300)
+                disconnectPort("Desconectado")
+            }
+        }
+
+        @JavascriptInterface
+        fun listDevices(): String {
+            val arr = JSONArray()
+            for (d in usbManager.deviceList.values) {
+                arr.put(
+                    JSONObject().apply {
+                        put("vid", d.vendorId)
+                        put("pid", d.productId)
+                        put("name", d.productName ?: "")
+                        put("hasPermission", usbManager.hasPermission(d))
+                    }
+                )
+            }
+            return arr.toString()
         }
 
         @JavascriptInterface
@@ -342,43 +394,51 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
 
         @JavascriptInterface
         fun sendText(cmd: String) {
-            val bytes = (cmd + "\r\n").toByteArray(Charsets.UTF_8)
-            synchronized(portLock) {
-                val port = serialPort ?: return
-                try {
-                    port.write(bytes, 1000)
-                } catch (e: Exception) {
-                    runOnUiThread { disconnectPort("Erro envio: ${e.message}") }
+            if (destroyed.get()) return
+            txExecutor.execute {
+                val bytes = (cmd + "\r\n").toByteArray(Charsets.UTF_8)
+                var errorMsg: String? = null
+                synchronized(portLock) {
+                    val port = serialPort ?: return@execute
+                    try {
+                        port.write(bytes, WRITE_TIMEOUT_MS)
+                    } catch (e: Exception) {
+                        errorMsg = e.message ?: "erro de escrita"
+                    }
+                }
+                if (errorMsg != null) {
+                    disconnectPort("Erro envio: $errorMsg")
                 }
             }
         }
 
         @JavascriptInterface
         fun sendBlock(headerCmd: String, body: String) {
-            Thread {
+            if (destroyed.get()) return
+            txExecutor.execute {
                 try {
-                    synchronized(portLock) {
-                        val port = serialPort ?: return@Thread
-                        port.write((headerCmd + "\n").toByteArray(Charsets.UTF_8), 1000)
+                    val sentHeader = sendRawDirect(headerCmd + "\n", WRITE_TIMEOUT_MS)
+                    if (!sentHeader) {
+                        notifyAppMessage("Nao conectado para enviar bloco.", true)
+                        return@execute
                     }
-                    Thread.sleep(160)
+                    Thread.sleep(200)
                     val lines = body.replace("\r\n", "\n").split("\n")
                     for (line in lines) {
-                        if (line == "EOF") continue
-                        synchronized(portLock) {
-                            val port = serialPort ?: return@Thread
-                            port.write((line + "\n").toByteArray(Charsets.UTF_8), 1000)
+                        if (line.trim() == "EOF") continue
+                        if (!sendRawDirect(line + "\n", WRITE_TIMEOUT_MS)) {
+                            notifyAppMessage("Falha durante envio da USB.", true)
+                            disconnectPort("Erro envio bloco")
+                            return@execute
                         }
-                        Thread.sleep(8)
+                        Thread.sleep(6)
                     }
-                    synchronized(portLock) {
-                        val port = serialPort ?: return@Thread
-                        port.write("EOF\n".toByteArray(Charsets.UTF_8), 1000)
-                    }
+                    sendRawDirect("EOF\n", WRITE_TIMEOUT_MS)
+                    notifyAppMessage("Envio concluido (${lines.size} linhas).", false)
                 } catch (e: Exception) {
-                    runOnUiThread { disconnectPort("Erro bloco: ${e.message}") }
+                    disconnectPort("Erro bloco: ${e.message}")
                 }
-            }.start()
+            }
         }
     }
 }
